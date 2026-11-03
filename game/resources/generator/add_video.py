@@ -36,7 +36,7 @@ SURE_MATCH = 0.3        # the same recording matches about 1, another song about
 SURE_MARGIN = 1.15      # ...and this much better than at any other moment
 SMOOTH_CODECS = ("vp9", "vp8")  # played without stutter; others are converted
 STILL_SAMPLES = 15      # frames compared to tell a picture from a filmed video
-STILL_CHANGE = 0.05     # a picture with lyrics changes ~0.3% of its pixels, a filmed video over 50%
+STILL_CHANGE = 0.015    # a picture with lyrics changes ~0.3% of its pixels, a filmed video over 50%, a very dark one ~5%
 
 
 def tool(ffmpeg_dir, name):
