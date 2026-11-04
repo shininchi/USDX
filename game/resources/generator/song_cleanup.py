@@ -20,6 +20,7 @@ and returns new lines with:
 import bisect
 import json
 import math
+import re
 
 NOTE_TYPES = (":", "*", "F", "R", "G")
 
@@ -347,6 +348,42 @@ def break_lines(notes, beat_seconds):
     return lines[::-1]
 
 
+LINE_SILENCE_SECONDS = 0.5  # a silence this long inside a line ends it
+SHORTEST_LINE_SECONDS = 0.5  # unless what is left would show up for an instant
+
+
+def split_at_silences(lines, beat_seconds):
+    """A line of the lyrics sung with a silence in it, as two lines: there is
+    time to change them, and the singer sees each part when it is sung. A
+    line sung again is cut the same each time, where most of the times have
+    the silence, or the chorus would not read as the same lines. Lines are
+    lists of words, so a word is never cut. Returns the new lines."""
+    def key(line):
+        return tuple(Normalize(word_text(w)) for w in line)
+
+    times, silences = {}, {}
+    for line in lines:
+        times[key(line)] = times.get(key(line), 0) + 1
+        start = 0
+        for k in range(1, len(line)):
+            silence = (line[k][0].start - line[k - 1][-1].end) * beat_seconds
+            before = (line[k - 1][-1].end - line[start][0].start) * beat_seconds
+            after = (line[-1][-1].end - line[k][0].start) * beat_seconds
+            if silence >= LINE_SILENCE_SECONDS and min(before, after) >= SHORTEST_LINE_SECONDS:
+                silences[key(line), k] = silences.get((key(line), k), 0) + 1
+                start = k
+    out = []
+    for line in lines:
+        current = line[:1]
+        for k in range(1, len(line)):
+            if 2 * silences.get((key(line), k), 0) >= times[key(line)]:
+                out.append(current)
+                current = []
+            current.append(line[k])
+        out.append(current)
+    return out
+
+
 def lines_like_lyrics(notes, lyric_lines):
     """The lines of the given lyrics: each sung word is matched with the
     lyrics, so a word that was lost or split does not shift the lines after
@@ -410,6 +447,28 @@ def trim_line_end(note, voiced, gap, beat_seconds):
             note.length = max(1, int(round((new_end - gap) / beat_seconds)) - note.start)
             return
         i += 1
+
+
+LINE_PAUSE_SECONDS = 0.15  # between one line and the next, as the charts of the community
+
+
+def apart_lines(lines, beat_seconds):
+    """Ends each line a moment before the next one: a note still going when
+    its line leaves the screen is sung on by instinct and spoils a perfect
+    line. The last note gets shorter, down to LINE_END_MIN; where a line runs
+    into the next without a breath, the next one starts a little later."""
+    need = int(round(LINE_PAUSE_SECONDS / beat_seconds))
+    shortest = int(round(LINE_END_MIN / beat_seconds))
+    shortest_first = int(round(MIN_TRIMMED_SECONDS / beat_seconds))
+    for line, following in zip(lines, lines[1:]):
+        last, first = line[-1], following[0]
+        missing = need - (first.start - last.end)
+        if missing > 0:
+            cut = min(missing, max(0, last.length - shortest))
+            last.length -= cut
+            later = min(missing - cut, max(0, first.length - shortest_first))
+            first.start += later
+            first.length -= later
 
 
 def fit_line_end(notes, voiced, gap, beat_seconds):
@@ -555,6 +614,14 @@ STRAY_DB = 6           # and this much quieter than the loudest note around
 STRAY_AROUND = 4.0     # seconds on each side, is not the singer
 
 
+def note_level(note, levels, gap, beat_seconds):
+    """The usual loudness of the vocals during a note, in dB."""
+    a = max(0, int((gap + note.start * beat_seconds) / PITCH_FRAME))
+    b = min(len(levels), max(a + 1, int((gap + note.end * beat_seconds) / PITCH_FRAME)))
+    frames = sorted(levels[a:b])
+    return frames[len(frames) // 2] if frames else -100
+
+
 def drop_stray_notes(notes, levels, gap, beat_seconds):
     """Reverb, echoes and backing voices left in the separated vocals make
     notes far above or below the singer and quieter than them, often held
@@ -571,13 +638,7 @@ def drop_stray_notes(notes, levels, gap, beat_seconds):
             usual = pitch
             break
 
-    def level(note):
-        a = max(0, int((gap + note.start * beat_seconds) / PITCH_FRAME))
-        b = min(len(levels), max(a + 1, int((gap + note.end * beat_seconds) / PITCH_FRAME)))
-        frames = sorted(levels[a:b])
-        return frames[len(frames) // 2] if frames else -100
-
-    loudness = [level(n) for n in notes]
+    loudness = [note_level(n, levels, gap, beat_seconds) for n in notes]
     around = STRAY_AROUND / beat_seconds
     out = []
     for i, note in enumerate(notes):
@@ -629,6 +690,9 @@ GOLDEN_PER_MINUTE = 3.0  # as in SingStar's charts: 2.6 to 3.7 a minute
 GOLDEN_MIN_SECONDS = 0.25  # golden notes are held ones (SingStar median 0.35 s)
 GOLDEN_VOICED = 0.8      # share of a golden note's frames with the voice heard
 GOLDEN_ON_PITCH = 0.7    # share of them within a semitone of its pitch
+GOLDEN_MIN_POINTS = 1000 # of the 9000 for the notes, as most songs have them:
+GOLDEN_MAX_POINTS = 1500 # community charts 1180 to 1460, ultrastar-es asks 1000 to 1500
+SONG_POINTS = 9000       # the game's 10000 less the 1000 of the line bonus
 
 
 def golden_choices(line, track, gap, beat_seconds):
@@ -659,11 +723,47 @@ def golden_choices(line, track, gap, beat_seconds):
     return [n for n in ranked[:3] if sure(n)]
 
 
+def golden_note_points(note, lines):
+    """The points of the song a note adds by being golden. The game scores
+    a golden note double and a freestyle one not at all."""
+    sung = sum(n.length * (2 if n.kind == "*" else 1) for line in lines for n in line if n.kind != "F")
+    return SONG_POINTS * 2.0 * note.length / max(sung, 1)
+
+
+def golden_points(lines):
+    """The points of the song that are in its golden notes."""
+    return sum(golden_note_points(n, lines) for line in lines for n in line if n.kind == "*")
+
+
+def fit_golden_points(lines, choices, chosen):
+    """Keeps the golden notes within the points songs usually have them
+    worth: long notes in a slow song would be worth too much, short ones in
+    a fast song too little. The longest ones go first, as they are worth the
+    most; more are added on the longest notes left, in lines that may have one."""
+    while golden_points(lines) > GOLDEN_MAX_POINTS:
+        golden = [(i, n) for i, line in enumerate(lines) for n in line if n.kind == "*"]
+        points = golden_points(lines)
+        i, note = max(golden, key=lambda g: (points - golden_note_points(g[1], lines) >= GOLDEN_MIN_POINTS, g[1].length))
+        note.kind = ":"
+        chosen.discard(i)
+    while golden_points(lines) < GOLDEN_MIN_POINTS:
+        free = [(i, options[0]) for i, options in enumerate(choices)
+                if options and i not in chosen and i - 1 not in chosen and i + 1 not in chosen]
+        points = golden_points(lines)
+        fits = [(i, n) for i, n in free if points + golden_note_points(n, lines) <= GOLDEN_MAX_POINTS]
+        if not fits:
+            break
+        i, note = max(fits, key=lambda f: f[1].length)
+        note.kind = "*"
+        chosen.add(i)
+
+
 def mark_golden_notes(lines, track, gap, beat_seconds):
     """Golden notes the way SingStar places them in its charts: about three
     a minute, spread evenly over the song, one held note in a line and
     never in the next line nor in the first. The same line sung again gets
-    its golden note in another place when it can. Returns the lines."""
+    its golden note in another place when it can. Their points are kept in
+    the range of most songs. Returns the lines."""
     choices = [golden_choices(line, track, gap, beat_seconds) if i else [] for i, line in enumerate(lines)]
     sung = [n for line in lines for n in line if n.kind == ":"]
     if not sung:
@@ -694,7 +794,41 @@ def mark_golden_notes(lines, track, gap, beat_seconds):
             chosen.add(i)
             after = note.start + slot / 2
             used.setdefault(key, set()).add(lines[i].index(note))
+    fit_golden_points(lines, choices, chosen)
     return lines
+
+
+FAINT_END_DB = 20  # this far below the line, the end of a line is only reverb
+
+
+def without_faint_end(line, levels, gap, beat_seconds):
+    """Reverb left in the vocals looks like a held note at the end of a line
+    (its pitch can be read), though the singer is done: it is much quieter
+    than the line. Held notes that quiet are dropped. Returns the last word."""
+    word = line[-1]
+    if not levels:
+        return word
+    sung = sorted(note_level(n, levels, gap, beat_seconds) for w in line for n in w)
+    floor = sung[len(sung) // 2] - FAINT_END_DB
+    kept = list(word)
+    while len(kept) > 1 and kept[-1].is_continuation and \
+            note_level(kept[-1], levels, gap, beat_seconds) < floor:
+        kept.pop()
+    if len(kept) < len(word) and not kept[-1].ends_word:
+        kept[-1].text += " "
+    return kept
+
+
+def without_empty_notes(line):
+    """Moving notes can leave a held one with no time at all. Returns the
+    notes of the line without those."""
+    kept = []
+    for note in line:
+        if note.length >= 1 or not note.is_continuation or not kept:
+            kept.append(note)
+        elif note.ends_word and not kept[-1].ends_word:
+            kept[-1].text += " "
+    return kept
 
 
 def without_late_holds(word, beat_seconds):
@@ -787,6 +921,13 @@ def spanish_syllables(word):
     lead = len(core) - len(core.lstrip("¡¿\"'(«"))
     trail = len(core) - len(core.rstrip("!?.,;:\"')»…"))
     head, body, tail = core[:lead], core[lead:len(core) - trail], core[len(core) - trail:]
+    if body and any(c.isdigit() for c in body) and any(c.isalpha() for c in body):
+        # "A3" is sung "a tres": each number a syllable of its own
+        parts = []
+        for run in re.findall(r"\d|\D+", body):
+            parts.extend(spanish_syllables(run) or [run])
+        parts[0], parts[-1] = head + parts[0], parts[-1] + tail
+        return parts if "".join(parts) == core else None
     if not body or not body.isalpha():
         return None
     low = body.lower()
@@ -903,6 +1044,9 @@ def place_syllables_by_letters(notes, letters, gap, beat_seconds):
         times = [t for c, t in aligned[match][1] if c.isalnum() or c.lower() in "áéíóúüñ"]
         if len(sylls) < 2 or len(times) != len(whole):
             continue
+        known = [t for t in times if t is not None]
+        if known and known[-1] - known[0] < SQUEEZED_SECONDS:  # given no time, they say nothing
+            continue
         offset = 0
         for i in range(1, len(sylls)):
             offset += len(text[i - 1])
@@ -924,6 +1068,29 @@ def place_syllables_by_letters(notes, letters, gap, beat_seconds):
             end = cur[0].end
             cur[0].start, cur[0].length = new, end - new
             prev[-1].length = new - prev[-1].start
+
+
+SQUEEZED_SECONDS = 0.1  # a word sung in less than this was given no time by the aligner
+HELD_WORD_SECONDS = 1.0  # by the word before it, held this long
+SYLLABLE_ROOM_SECONDS = 0.25  # what each syllable of that word keeps
+
+
+def give_time_to_squeezed_words(notes, beat_seconds, split):
+    """The aligner sometimes holds a word for over a second and leaves the
+    next one an instant ("la" 1.7 s, "A3" 0.04 s, all of them sung in that
+    time). The held word keeps time for its syllables, the rest goes to the
+    squeezed one. Returns nothing."""
+    ws = words(notes)
+    for word, following in zip(ws, ws[1:]):
+        last, squeezed = word[-1], following[0]
+        if len(following) > 1 or squeezed.length * beat_seconds >= SQUEEZED_SECONDS or \
+                squeezed.start != last.end or last.length * beat_seconds < HELD_WORD_SECONDS:
+            continue
+        syllables = len(split(last.text.strip()) or [last.text]) if split else 1
+        end = last.start + int(round(syllables * SYLLABLE_ROOM_SECONDS / beat_seconds))
+        squeezed.length += squeezed.start - end
+        squeezed.start = end
+        last.length = end - last.start
 
 
 def split_joined_syllables(notes, beat_seconds, split):
@@ -1014,6 +1181,9 @@ MIN_TRIMMED_SECONDS = 0.1 # unless the note would be shorter than this
 LEAD_SILENCE_SECONDS = 0.15  # silence longer than a consonant before a syllable
 BREATH_SECONDS = 0.2         # a breath between the voice heard and the syllable
 STRAY_START_SECONDS = 0.3    # voice before such a breath is the line before
+HELD_ON_SECONDS = 1.0        # or this long, if it goes on from the word before
+HELD_ON_GAP_SECONDS = 0.2    # right after it,
+HELD_ON_SEMITONES = 2        # and about its pitch
 
 
 def start_with_voice(notes, track, gap, beat_seconds):
@@ -1072,6 +1242,225 @@ def start_with_voice(notes, track, gap, beat_seconds):
     return out
 
 
+def give_back_held_notes(notes, track, gap, beat_seconds):
+    """A word's first syllable that starts on the word before, still held at
+    that pitch, and has its real start after a breath ("Lo" over the end of
+    "todo", "Cow" over "intensidad"): the voice before the breath is that
+    word's, as held notes of it. Returns the new list of notes."""
+    import numpy as np
+    out = []
+    for word in words(notes):
+        previous = out[-1] if out else None
+        group = [word[0]]
+        for note in word[1:]:
+            if not note.is_continuation:
+                break
+            group.append(note)
+        frame = lambda beat: int((gap + beat * beat_seconds) / PITCH_FRAME)
+        a, b = frame(group[0].start), frame(group[-1].end)
+        sung = ~np.isnan(track[max(0, a):max(0, b)]) if a >= 0 else np.array([], dtype=bool)
+        cut = None
+        if previous is not None and previous.ends_word and sung.any() and starts_sentence(group[0].text) and \
+                (group[0].start - previous.end) * beat_seconds <= HELD_ON_GAP_SECONDS:
+            breath = int(BREATH_SECONDS / PITCH_FRAME)
+            first = int(np.argmax(sung))
+            k = first
+            while k < len(sung) and (sung[k] or sung[k:k + breath].any()):
+                k += 1
+            after = k + int(np.argmax(sung[k:])) if sung[k:].any() else None
+            before = track[max(0, a - 10):a]
+            start = track[a + first:a + first + 10]
+            if first * PITCH_FRAME <= HELD_ON_GAP_SECONDS and after is not None and \
+                    (k - first) * PITCH_FRAME <= HELD_ON_SECONDS and \
+                    (len(sung) - after) * PITCH_FRAME >= MIN_TRIMMED_SECONDS and \
+                    (~np.isnan(before)).any() and (~np.isnan(start)).any() and \
+                    abs(np.nanmedian(before) - np.nanmedian(start)) <= HELD_ON_SEMITONES:
+                cut = (k, after)
+        if cut is None:
+            out.extend(word)
+            continue
+        held_until = group[0].start + int(round(cut[0] * PITCH_FRAME / beat_seconds))
+        sung_from = group[0].start + int(round(cut[1] * PITCH_FRAME / beat_seconds))
+        text = group[0].text.rstrip(" ")
+        ending = group[-1].ends_word
+        held, later = [], []
+        for note in group:
+            if note.start < held_until:
+                piece = Note(note.kind, note.start, min(note.end, held_until) - note.start, note.pitch, "~")
+                held.append(piece)
+            if note.end > sung_from:
+                begin = max(note.start, sung_from)
+                later.append(Note(note.kind, begin, note.end - begin, note.pitch, "~"))
+        if not held or not later:
+            out.extend(word)
+            continue
+        previous.text = previous.text.rstrip(" ")
+        held[-1].text = "~ "
+        later[0].text = text
+        if ending:
+            later[-1].text = later[-1].text.rstrip(" ") + " "
+        out.extend(held)
+        out.extend(later)
+        out.extend(word[len(group):])
+    return out
+
+
+LAST_SYLLABLE_SECONDS = 0.2  # a word's last syllable this short, after a hold,
+HELD_SYLLABLE_SECONDS = 0.5  # of the one before it this long, was placed at the
+FIRST_SYLLABLE_SECONDS = 0.25  # end of its own hold ("So~~~mos": "mos" is the hold)
+
+
+def last_syllable_on_its_hold(notes, beat_seconds):
+    """The aligner hears a word's last consonants where a held vowel ends, and
+    puts its last syllable there, as if the syllable before were the one
+    held ("So~~~mos"). The last syllable starts soon after the one before,
+    and what follows is its hold. Returns the new list of notes."""
+    room = int(round(FIRST_SYLLABLE_SECONDS / beat_seconds))
+    out = []
+    for word in words(notes):
+        syllables = [k for k, n in enumerate(word) if not n.is_continuation]
+        last = syllables[-1] if syllables else 0
+        if len(syllables) < 2 or last != len(word) - 1 or \
+                word[last].length * beat_seconds > LAST_SYLLABLE_SECONDS or \
+                (word[last].start - word[syllables[-2]].start) * beat_seconds < HELD_SYLLABLE_SECONDS:
+            out.extend(word)
+            continue
+        held = syllables[-2]
+        text = word[last].text.rstrip(" ")
+        ending = word[last].ends_word
+        word[last].text = "~" + (" " if ending else "")
+        if word[held].length > 2 * room:
+            first = word[held]
+            rest = Note(first.kind, first.start + room, first.length - room, first.pitch, text)
+            first.length = room
+            word.insert(held + 1, rest)
+        else:
+            # a slide into the hold is no note for the syllable to be on
+            k = held + 1
+            while k < last and word[k].length * beat_seconds < MIN_TRIMMED_SECONDS:
+                k += 1
+            word[k].text = text + (" " if ending and k == last else "")
+            del word[held + 1:k]
+        out.extend(word)
+    return out
+
+
+def number_on_its_hold(notes):
+    """Syllables before a number sung after a held word ("la~ a3", with no
+    times heard for the number, is shared out evenly): "tres" is what is held
+    at the end. The vowel goes on the held note before, as it joins that
+    word, and the number starts where it was. Returns nothing."""
+    previous = None
+    for word in words(notes):
+        syllables = [n for n in word if not n.is_continuation]
+        if previous is not None and previous.is_continuation and len(syllables) == 2 and \
+                syllables[1].text.strip()[:1].isdigit() and word[0] is syllables[0] and \
+                syllables[0].text.strip().lower()[:1] in VOWELS and word[1] is syllables[1]:
+            first, number = syllables
+            ending = number.ends_word
+            first_text, number_text = first.text, number.text.rstrip(" ")
+            previous.text = first_text
+            first.text = number_text
+            number.text = "~" + (" " if ending else "")
+        previous = word[-1]
+
+
+SILENT_DB = -32  # as vocal_activity: quieter than this, nobody is singing
+SILENT_SHARE = 0.8  # of a note's frames without pitch: the rest is the line before ending
+APART_IN_WORD_SECONDS = 1.0  # no word stops this long between two syllables
+QUIETER_THAN_WORD_DB = 12  # the word sung, and this much quieter: noise before or after it
+
+
+def move_silent_syllables(notes, track, levels, gap, beat_seconds):
+    """A note of a word where nobody sings goes: a held note after the voice
+    stopped is dropped, and a syllable there ("gual", placed after the singer
+    is done, or "Hi", before the singer starts) takes the held note nearest
+    in the same word, moving the syllables between them along. Without one,
+    it shares the next or the previous syllable's note, or goes right beside
+    it if that one is too short. A word of one note keeps it. Returns the new
+    notes."""
+    import numpy as np
+    if not levels:
+        return notes
+
+    def silent(note, following, loudest):
+        a = int((gap + note.start * beat_seconds) / PITCH_FRAME)
+        b = int((gap + note.end * beat_seconds) / PITCH_FRAME)
+        frames = track[max(0, a):max(0, b)]
+        if note.length < 1:
+            return True
+        if np.isnan(frames).mean() < SILENT_SHARE:
+            return False
+        # a sound without pitch this far from the rest of its word, or this
+        # much quieter than it, is not its syllable
+        level = note_level(note, levels, gap, beat_seconds)
+        return level < SILENT_DB or level < loudest - QUIETER_THAN_WORD_DB or \
+            (following is not None and (following.start - note.end) * beat_seconds >= APART_IN_WORD_SECONDS)
+
+    out = []
+    for word in words(notes):
+        word = list(word)
+        ending = word[-1].ends_word
+        k = 0
+        while k < len(word):
+            note = word[k]
+            loudest = max(note_level(n, levels, gap, beat_seconds) for n in word)
+            if len(word) == 1 or not silent(note, word[k + 1] if k + 1 < len(word) else None, loudest):
+                k += 1
+                continue
+            text = note.text.rstrip(" ")
+            if not note.is_continuation:
+                earlier = k
+                while earlier > 0 and word[earlier - 1].is_continuation:
+                    earlier -= 1
+                later = next((j for j in range(k + 1, len(word)) if word[j].is_continuation), None)
+                if earlier < k:
+                    word[earlier].text = text
+                elif later is not None:
+                    for j in range(later, k, -1):
+                        word[j].text = word[j - 1].text.rstrip(" ")
+                else:
+                    neighbour = word[k + 1] if k + 1 < len(word) else word[k - 1]
+                    half = neighbour.length // 2
+                    if half * beat_seconds < MIN_SYLLABLE_SECONDS:
+                        length = min(note.length, int(round(MIN_TRIMMED_SECONDS / beat_seconds)))
+                        note.start = neighbour.start - length if neighbour.start > note.start else neighbour.end
+                        note.length = length
+                    elif neighbour.start > note.start:
+                        note.start, note.length = neighbour.start, half
+                        neighbour.start += half
+                        neighbour.length -= half
+                    else:
+                        neighbour.length -= half
+                        note.start, note.length = neighbour.end, half
+                    note.pitch = neighbour.pitch
+                    k += 1
+                    continue
+            del word[k]
+        if ending and not word[-1].ends_word:
+            word[-1].text = word[-1].text.rstrip(" ") + " "
+        out.extend(word)
+    return out
+
+
+NOTE_GAP_SECONDS = 0.04  # between notes, a beat of our charts; more loses too much of the notes
+
+
+def separate_notes(line, beat_seconds):
+    """Leaves a moment between the notes of a line, by starting the later one
+    after it, as charters do (40 to 100 ms after the voice): the change from
+    one note to the next is not sung on either pitch and gets no points.
+    Against the human charts, the same syllable within 100 ms went from 79%
+    and 74% to 80% and 76%, and the right pitch from 93% and 94% to 93% and 95%."""
+    need = int(round(NOTE_GAP_SECONDS / beat_seconds))
+    shortest = int(round(MIN_TRIMMED_SECONDS / beat_seconds))
+    for note, following in zip(line, line[1:]):
+        later = min(need - (following.start - note.end), following.length - shortest)
+        if later > 0:
+            following.start += later
+            following.length -= later
+
+
 def trim_to_steady(notes, track, gap, beat_seconds):
     """Starts each note where the voice reaches its pitch and ends it where
     the voice leaves it: the slides into and out of a note are not that
@@ -1118,6 +1507,7 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         if a.end > b.start:
             a.length = max(1, b.start - a.start)
     # one note per sung syllable, also where UltraSinger joined them
+    give_time_to_squeezed_words(merged, beat_seconds, split)
     if split:
         merged = split_joined_syllables(merged, beat_seconds, split)
     if letters:
@@ -1132,11 +1522,15 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
                 trim_line_end(line[-1][-1], voiced, gap_ms / 1000.0, beat_seconds)
     # the pitch of each note, once it is where it is sung
     if pitch_track is not None:
+        merged = give_back_held_notes(merged, pitch_track, gap_ms / 1000.0, beat_seconds)
         merged = start_with_voice(merged, pitch_track, gap_ms / 1000.0, beat_seconds)
         sung_pitches(merged, pitch_track, gap_ms / 1000.0, beat_seconds)
         fold_octaves(merged)
         merged = drop_stray_notes(merged, levels, gap_ms / 1000.0, beat_seconds)
         trim_to_steady(merged, pitch_track, gap_ms / 1000.0, beat_seconds)
+        merged = last_syllable_on_its_hold(merged, beat_seconds)
+        number_on_its_hold(merged)
+        merged = move_silent_syllables(merged, pitch_track, levels, gap_ms / 1000.0, beat_seconds)
     if lyric_lines:
         lines = lines_like_lyrics(merged, lyric_lines)
     else:
@@ -1144,11 +1538,16 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
     for line in lines:
         if line:
             line[-1] = without_late_holds(line[-1], beat_seconds)
+            line[-1] = without_faint_end(line, levels, gap_ms / 1000.0, beat_seconds)
     shown = []
-    for line in lines:
+    for line in split_at_silences(lines, beat_seconds):
         notes_of_line = [n for word in line for n in word]
         shown.extend(apart_backing_vocals(
             mark_backing_vocals(join_vowel_syllables(notes_of_line, beat_seconds, split)), beat_seconds))
+    shown = [without_empty_notes(line) for line in shown]
+    for line in shown:
+        separate_notes(line, beat_seconds)
+    apart_lines(shown, beat_seconds)
     if pitch_track is not None:
         mark_golden_notes(shown, pitch_track, gap_ms / 1000.0, beat_seconds)
     for i, line in enumerate(shown):
