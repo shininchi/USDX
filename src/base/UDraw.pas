@@ -602,6 +602,28 @@ begin
                    BeatsToSeconds(PAUSE_REVEAL_BEATS) - PAUSE_REVEAL_SECONDS);
 end;
 
+var
+  TrackInPause: array[0..1] of boolean; // what SingClearPauseEffects saw last frame
+
+// the golden notes' sparkles keep spawning until the line changes, so
+// they are cleared as if it had when a long pause hides the notes
+procedure SingClearPauseEffects;
+var
+  Track, LastTrack: integer;
+  InPause: boolean;
+begin
+  LastTrack := 0;
+  if (CurrentSong.isDuet) and (PlayersPlay <> 1) then
+    LastTrack := 1;
+  for Track := 0 to LastTrack do
+  begin
+    InPause := PauseLeft(Track) > 0;
+    if InPause and not TrackInPause[Track] then
+      GoldenRec.SentenceChange(Track);
+    TrackInPause[Track] := InPause;
+  end;
+end;
+
 // the time left in a pause, where the lyrics go
 procedure SingDrawPauseLeft(Seconds: real; LyricsMid, Top, Height: real);
 var
@@ -1389,6 +1411,8 @@ const
   TopThreeRows2 = 245+95;
   TopThreeRows3 = 370+95;
 begin
+  SingClearPauseEffects;
+
   // positions
   NR.Left := 20;
   NR.Right := 780;
