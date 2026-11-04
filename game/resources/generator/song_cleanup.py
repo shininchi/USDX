@@ -1057,6 +1057,8 @@ def place_syllables_by_letters(notes, letters, gap, beat_seconds):
             prev, cur = sylls[i - 1], sylls[i]
             earliest = prev[-1].start + min_beats
             latest = cur[0].end - min_beats if len(cur) == 1 else cur[1].start - min_beats
+            if earliest > latest:  # no room: it would run out of its word, into the next one
+                continue
             # a letter heard far outside the syllable's room is WhisperX
             # losing the word ("mierda" with its d 6 s later): keep the split
             if (new - latest) * beat_seconds > LETTER_SLACK_SECONDS or \
@@ -1068,6 +1070,23 @@ def place_syllables_by_letters(notes, letters, gap, beat_seconds):
             end = cur[0].end
             cur[0].start, cur[0].length = new, end - new
             prev[-1].length = new - prev[-1].start
+
+
+def give_time_to_empty_notes(notes, beat_seconds):
+    """The aligner gives some short words no time at all ("y", "me"), and a
+    word of less beats than syllables leaves syllables without any. They are
+    sung: each takes what follows it, or a beat of the next note."""
+    wanted = max(1, round(MIN_SYLLABLE_SECONDS / beat_seconds))
+    for note, following in zip(notes, notes[1:] + [None]):
+        if note.length >= 1 or note.is_continuation:
+            continue
+        room = following.start - note.start if following else wanted
+        if room >= 1:
+            note.length = min(room, wanted)
+        elif following.length >= 2:
+            note.length = 1
+            following.start += 1
+            following.length -= 1
 
 
 SQUEEZED_SECONDS = 0.1  # a word sung in less than this was given no time by the aligner
@@ -1422,11 +1441,12 @@ def move_silent_syllables(notes, track, levels, gap, beat_seconds):
                 else:
                     neighbour = word[k + 1] if k + 1 < len(word) else word[k - 1]
                     half = neighbour.length // 2
+                    goes_before = k + 1 < len(word)
                     if half * beat_seconds < MIN_SYLLABLE_SECONDS:
-                        length = min(note.length, int(round(MIN_TRIMMED_SECONDS / beat_seconds)))
-                        note.start = neighbour.start - length if neighbour.start > note.start else neighbour.end
+                        length = max(1, min(note.length, int(round(MIN_TRIMMED_SECONDS / beat_seconds))))
+                        note.start = neighbour.start - length if goes_before else neighbour.end
                         note.length = length
-                    elif neighbour.start > note.start:
+                    elif goes_before:
                         note.start, note.length = neighbour.start, half
                         neighbour.start += half
                         neighbour.length -= half
@@ -1444,6 +1464,23 @@ def move_silent_syllables(notes, track, levels, gap, beat_seconds):
 
 
 NOTE_GAP_SECONDS = 0.04  # between notes, a beat of our charts; more loses too much of the notes
+
+
+def in_order(lines):
+    """Whatever moved them, every note lasts and starts after the one before
+    ends, also from one line to the next: the note before is cut if it starts
+    earlier, or else this one goes after it."""
+    previous = None
+    for note in (n for line in lines for n in line):
+        if previous is not None and note.start < previous.end:
+            if previous.start < note.start:
+                previous.length = note.start - previous.start
+            else:
+                end = note.end
+                note.start = previous.end
+                note.length = end - note.start
+        note.length = max(1, note.length)
+        previous = note
 
 
 def separate_notes(line, beat_seconds):
@@ -1512,6 +1549,7 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         merged = split_joined_syllables(merged, beat_seconds, split)
     if letters:
         place_syllables_by_letters(merged, letters, gap_ms / 1000.0, beat_seconds)
+    give_time_to_empty_notes(merged, beat_seconds)
 
     out = []
     # the last syllable of each line ends with the voice
@@ -1548,6 +1586,7 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
     for line in shown:
         separate_notes(line, beat_seconds)
     apart_lines(shown, beat_seconds)
+    in_order(shown)
     if pitch_track is not None:
         mark_golden_notes(shown, pitch_track, gap_ms / 1000.0, beat_seconds)
     for i, line in enumerate(shown):
