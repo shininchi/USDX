@@ -180,6 +180,9 @@ type
       fScoreFile:     IPath;
       fThumbDir:      IPath;
       fDirty:         boolean;
+      fTestMode:      boolean;
+      // this session's lists from before the test mode
+      fKeptRatings, fKeptCrowns, fKeptChickens: TStringList;
       fVersion:       integer; // grows with every change of the state
       fGameNick:      UTF8String; // shown for requests added in the game
       fIconFiles:     TStringList; // song icon name = file of the current skin
@@ -235,7 +238,10 @@ type
       procedure WriteConfig;
       function GetSettings: TSongRequestsSettings;
       procedure LoadState;
+      procedure SaveSettings;
       procedure SaveState;
+      function SettingsObject: TJSONObject;
+      procedure WriteStateFile(const Content: UTF8String);
       procedure MarkDirty;
       procedure AddActivity(const Kind, Who, Detail: UTF8String);
       procedure RemoveVotesOf(const UserId: UTF8String);
@@ -342,6 +348,9 @@ type
       function RecordsJSON(const UserId: UTF8String): UTF8String;
       // who won the last song (player=streak), from the score screen
       procedure SetCrowns(List: TStrings);
+      // test mode: guests, requests and activity work as always but are not
+      // kept; leaving it brings back what there was before
+      procedure SetTestMode(Enabled: boolean);
   end;
 
 var
@@ -981,6 +990,9 @@ begin
   fCrowns.CaseSensitive := false;
   fSessionChickens := TStringList.Create;
   fSessionChickens.CaseSensitive := false;
+  fKeptRatings := TStringList.Create;
+  fKeptCrowns := TStringList.Create;
+  fKeptChickens := TStringList.Create;
   fClipJobs := TStringList.Create;
   fClipFailed := TStringList.Create;
   fClipEvent := TEvent.Create(nil, false, false, '');
@@ -990,6 +1002,7 @@ begin
   fSettings.CooldownSeconds := 60;
   fSettings.RecentMinutes := 60;
 
+  fTestMode := Ini.TestMode = 1;
   LoadConfig;
   LoadState;
 
@@ -1022,6 +1035,9 @@ begin
   fSessionRatings.Free;
   fCrowns.Free;
   fSessionChickens.Free;
+  fKeptRatings.Free;
+  fKeptCrowns.Free;
+  fKeptChickens.Free;
   if fDirty then
     SaveState;
   fQueue.Free;
@@ -1277,6 +1293,98 @@ begin
   end;
 end;
 
+// test mode: the administrator's settings are kept, the rest of the file stays
+// as it was
+procedure TSongRequests.SaveSettings;
+var
+  Data:   TJSONData;
+  Root:   TJSONObject;
+  Stream: TFileStream;
+begin
+  Data := nil;
+  Root := nil;
+  try
+    try
+      if fStateFile.IsFile then
+      begin
+        Stream := TFileStream.Create(fStateFile.ToNative, fmOpenRead or fmShareDenyWrite);
+        try
+          Data := GetJSON(Stream);
+        finally
+          Stream.Free;
+        end;
+      end;
+      if Data is TJSONObject then
+      begin
+        Root := TJSONObject(Data);
+        Root.Delete('settings');
+      end
+      else
+      begin
+        FreeAndNil(Data);
+        Root := TJSONObject.Create;
+        Data := Root;
+        Root.Add('version', STATE_VERSION);
+      end;
+      Root.Add('settings', SettingsObject);
+      WriteStateFile(Root.FormatJSON);
+    except
+      // an unreadable file is left alone
+      on E: Exception do
+      begin
+        Log.LogError('Could not save the settings in ' + fStateFile.ToUTF8 + ': ' + E.Message, 'TSongRequests.SaveSettings');
+        fDirty := false;
+      end;
+    end;
+  finally
+    Data.Free;
+  end;
+end;
+
+procedure TSongRequests.SetTestMode(Enabled: boolean);
+begin
+  fLock.Enter;
+  try
+    if Enabled = fTestMode then
+      Exit;
+    if fDirty then
+      SaveState;
+    fTestMode := Enabled;
+    if Enabled then
+    begin
+      fKeptRatings.Assign(fSessionRatings);
+      fKeptCrowns.Assign(fCrowns);
+      fKeptChickens.Assign(fSessionChickens);
+    end
+    else
+    begin
+      fSessionRatings.Assign(fKeptRatings);
+      fCrowns.Assign(fKeptCrowns);
+      fSessionChickens.Assign(fKeptChickens);
+      fQueue.Clear;
+      fUsers.Clear;
+      fBlockedIPs.Clear;
+      fLastSung.Clear;
+      fRequestCounts.Clear;
+      SetLength(fActivity, 0);
+      LoadState;
+    end;
+    fStatsLoadedAt := 0;
+    Inc(fVersion);
+  finally
+    fLock.Leave;
+  end;
+end;
+
+function TSongRequests.SettingsObject: TJSONObject;
+begin
+  Result := TJSONObject.Create;
+  Result.Add('paused', fSettings.Paused);
+  Result.Add('maxPending', fSettings.MaxPendingPerUser);
+  Result.Add('cooldown', fSettings.CooldownSeconds);
+  Result.Add('recentMinutes', fSettings.RecentMinutes);
+end;
+
 procedure TSongRequests.SaveState;
 var
   Root, O:  TJSONObject;
@@ -1285,19 +1393,18 @@ var
   Request:  TSRRequest;
   User:     TSRUser;
   Content:  UTF8String;
-  TmpFile:  UTF8String;
-  Stream:   TFileStream;
 begin
+  if fTestMode then
+  begin
+    SaveSettings;
+    Exit;
+  end;
+
   Root := TJSONObject.Create;
   try
     Root.Add('version', STATE_VERSION);
 
-    O := TJSONObject.Create;
-    O.Add('paused', fSettings.Paused);
-    O.Add('maxPending', fSettings.MaxPendingPerUser);
-    O.Add('cooldown', fSettings.CooldownSeconds);
-    O.Add('recentMinutes', fSettings.RecentMinutes);
-    Root.Add('settings', O);
+    Root.Add('settings', SettingsObject);
 
     Arr := TJSONArray.Create;
     for I := 0 to fQueue.Count - 1 do
@@ -1371,6 +1478,14 @@ begin
     Root.Free;
   end;
 
+  WriteStateFile(Content);
+end;
+
+procedure TSongRequests.WriteStateFile(const Content: UTF8String);
+var
+  TmpFile: UTF8String;
+  Stream:  TFileStream;
+begin
   // write to a temporary file first so a crash never leaves a broken file
   TmpFile := fStateFile.ToNative + '.tmp';
   try

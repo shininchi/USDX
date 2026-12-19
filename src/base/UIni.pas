@@ -145,6 +145,7 @@ type
       Difficulty:     integer;
       Language:       integer;
       SongMenu:       integer;
+      TestMode:       integer; // nothing sung counts: no scores, ratings or song request data kept
       Tabs:           integer;
       TabsAtStartup:  integer; // Tabs at Startup fix
       Sorting:        integer;
@@ -1563,6 +1564,9 @@ begin
   if Language < 0 then Language := GetArrayIndex(ILanguage, 'English'); // Default to english
   if Language < 0 then Language := 0; // Default to first available
 
+  // TestMode
+  TestMode := ReadArrayIndex(IDebug, IniFile, 'Game', 'TestMode', 0);
+
   // SongMenu
   SongMenu := ReadArrayIndex(ISongMenuMode, IniFile, 'Game', 'SongMenu', Ord(smRoulette));
 
@@ -1899,6 +1903,9 @@ begin
 
     // Tabs
     IniFile.WriteString('Game', 'Tabs', ITabs[Tabs]);
+
+    // TestMode
+    IniFile.WriteString('Game', 'TestMode', IDebug[TestMode]);
 
     // SongMenu
     IniFile.WriteString('Game', 'SongMenu', ISongMenuMode[Ord(SongMenu)]);

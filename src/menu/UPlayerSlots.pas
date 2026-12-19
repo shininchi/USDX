@@ -55,6 +55,9 @@ procedure PlayerSlotsTick;
 procedure PlayerSlotsDraw;
 // the score screen tells who won the song
 procedure PlayerSlotsSongFinished;
+// after Ini.TestMode changed: in the test mode crowns and the song request
+// page go on as always, and leaving it brings back those from before
+procedure TestModeChanged;
 
 implementation
 
@@ -98,7 +101,8 @@ const
   SCROLL_WAIT  = 1200; // ms still at the start and at the end
 
 var
-  Winner:       array[0..IMaxPlayerCount-1] of boolean;
+  // KeptWinner: from before the test mode, as KeptStreaks and KeptChickens
+  Winner, KeptWinner: array[0..IMaxPlayerCount-1] of boolean;
   Streaks:      TStringList;  // player (name or #slot) = songs won in a row
   SeriesCount:  array[0..IMaxPlayerCount-1] of integer;
   SeriesTicks:  array[0..IMaxPlayerCount-1] of cardinal;
@@ -110,6 +114,11 @@ var
   Chickens:     TStringList; // player = streak of the crown they were a chicken with
   ChickenName:  UTF8String;
   ChickenAt:    cardinal;  // SDL ticks of the last chicken, 0 = none
+  TestModeOn:   boolean;
+  TestModeRead: boolean;   // TestModeOn got its value from the config
+  // the crowns from before the test mode
+  KeptStreaks:  TStringList;
+  KeptChickens: TStringList;
 
 // ms since Ticks; 0 when Ticks is newer (set by another thread) - plain
 // cardinal subtraction would raise an overflow error then
@@ -215,6 +224,38 @@ begin
   finally
     Crowns.Free;
   end;
+end;
+
+procedure CopyList(Source: TStringList; var Target: TStringList);
+begin
+  FreeAndNil(Target);
+  if Source = nil then
+    Exit;
+  Target := TStringList.Create;
+  Target.CaseSensitive := false;
+  Target.Assign(Source);
+end;
+
+procedure TestModeChanged;
+begin
+  if TestModeOn <> (Ini.TestMode = 1) then
+  begin
+    TestModeOn := Ini.TestMode = 1;
+    if TestModeOn then
+    begin
+      KeptWinner := Winner;
+      CopyList(Streaks, KeptStreaks);
+      CopyList(Chickens, KeptChickens);
+    end
+    else
+    begin
+      Winner := KeptWinner;
+      CopyList(KeptStreaks, Streaks);
+      CopyList(KeptChickens, Chickens);
+    end;
+  end;
+  if SongRequests <> nil then
+    SongRequests.SetTestMode(TestModeOn);
 end;
 
 // a crown holder left the microphones: chicken
@@ -412,6 +453,11 @@ var
   OnSongs: boolean;
   Event:   TMicTapEvent;
 begin
+  if not TestModeRead then
+  begin
+    TestModeOn := Ini.TestMode = 1;
+    TestModeRead := true;
+  end;
   SyncWebMics;
   CheckChickens;
 

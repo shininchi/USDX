@@ -671,7 +671,7 @@ var
   ID:        integer;
   TableData: TSQLiteTable;
 begin
-  if not Assigned(ScoreDB) then
+  if not Assigned(ScoreDB) or (Ini.TestMode = 1) then
     Exit;
 
   // Prevent 0 scores from being added. Callers are expected to filter these.
@@ -717,7 +717,7 @@ end;
  *)
 procedure TDataBaseSystem.WriteScore(Song: TSong);
 begin
-  if not Assigned(ScoreDB) then
+  if not Assigned(ScoreDB) or (Ini.TestMode = 1) then
     Exit;
 
   try

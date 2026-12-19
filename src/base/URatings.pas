@@ -63,6 +63,7 @@ implementation
 uses
   SysUtils,
   SQLiteTable3,
+  UIni,
   ULog,
   UNote,
   UPlatform,
@@ -117,18 +118,22 @@ begin
   DB := nil;
   try
     try
-      DB := TSQLiteDatabase.Create(Platform.GetGameUserPath.Append('Ultrastar.db').ToUTF8);
-      DB.SetTimeout(1000);
-      CreateTable(DB);
+      if Ini.TestMode = 0 then
+      begin
+        DB := TSQLiteDatabase.Create(Platform.GetGameUserPath.Append('Ultrastar.db').ToUTF8);
+        DB.SetTimeout(1000);
+        CreateTable(DB);
+      end;
       for I := 0 to High(Player) do
       begin
         Name := Trim(Player[I].Name);
         if IsDefaultName(Name) then
           Continue;
         Rating := RatingOf(Player[I].ScoreTotalInt);
-        DB.ExecSQL(Format('INSERT INTO [%s] ([Player], [Rating], [Count]) VALUES (%s, %d, 1) ' +
-          'ON CONFLICT ([Player], [Rating]) DO UPDATE SET [Count] = [Count] + 1',
-          [RATINGS_TABLE, Quoted(Name), Rating]));
+        if DB <> nil then
+          DB.ExecSQL(Format('INSERT INTO [%s] ([Player], [Rating], [Count]) VALUES (%s, %d, 1) ' +
+            'ON CONFLICT ([Player], [Rating]) DO UPDATE SET [Count] = [Count] + 1',
+            [RATINGS_TABLE, Quoted(Name), Rating]));
         if SongRequests <> nil then
           SongRequests.AddSessionRating(Name, Rating);
       end;
@@ -181,7 +186,7 @@ procedure RecordStreak(const Player: UTF8String; Streak: integer);
 var
   DB: TSQLiteDatabase;
 begin
-  if IsDefaultName(Player) or (Streak < 1) then
+  if IsDefaultName(Player) or (Streak < 1) or (Ini.TestMode = 1) then
     Exit;
   DB := nil;
   try
@@ -238,22 +243,25 @@ var
 begin
   if IsDefaultName(Player) then
     Exit;
-  DB := nil;
-  try
+  if Ini.TestMode = 0 then
+  begin
+    DB := nil;
     try
-      DB := TSQLiteDatabase.Create(Platform.GetGameUserPath.Append('Ultrastar.db').ToUTF8);
-      DB.SetTimeout(1000);
-      DB.ExecSQL('CREATE TABLE IF NOT EXISTS [' + CHICKENS_TABLE + '] (' +
-        '[Player] TEXT NOT NULL COLLATE NOCASE PRIMARY KEY, [Count] INTEGER NOT NULL DEFAULT 0)');
-      DB.ExecSQL(Format('INSERT INTO [%s] ([Player], [Count]) VALUES (%s, 1) ' +
-        'ON CONFLICT ([Player]) DO UPDATE SET [Count] = [Count] + 1',
-        [CHICKENS_TABLE, Quoted(Trim(Player))]));
-    except
-      on E: Exception do
-        Log.LogError('Could not save the chicken: ' + E.Message, 'URatings');
+      try
+        DB := TSQLiteDatabase.Create(Platform.GetGameUserPath.Append('Ultrastar.db').ToUTF8);
+        DB.SetTimeout(1000);
+        DB.ExecSQL('CREATE TABLE IF NOT EXISTS [' + CHICKENS_TABLE + '] (' +
+          '[Player] TEXT NOT NULL COLLATE NOCASE PRIMARY KEY, [Count] INTEGER NOT NULL DEFAULT 0)');
+        DB.ExecSQL(Format('INSERT INTO [%s] ([Player], [Count]) VALUES (%s, 1) ' +
+          'ON CONFLICT ([Player]) DO UPDATE SET [Count] = [Count] + 1',
+          [CHICKENS_TABLE, Quoted(Trim(Player))]));
+      except
+        on E: Exception do
+          Log.LogError('Could not save the chicken: ' + E.Message, 'URatings');
+      end;
+    finally
+      DB.Free;
     end;
-  finally
-    DB.Free;
   end;
   if SongRequests <> nil then
     SongRequests.AddSessionChicken(Trim(Player));

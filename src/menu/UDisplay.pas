@@ -84,6 +84,7 @@ type
       Cursor_Update:       boolean;
 
       procedure DrawDebugInformation;
+      procedure DrawTestMode;
 
       { called by MoveCursor and OnMouseButton to update last move and start fade in }
       procedure UpdateCursorFade;
@@ -509,6 +510,7 @@ begin
       // the player boxes go over everything but the song request notices
       PlayerSlotsDraw;
       SongRequestsDrawOverlay;
+      DrawTestMode;
       DrawCursor;
     end;
   end; // for
@@ -798,6 +800,33 @@ begin
   SDL_FreeSurface(Surface);
   FreeMem(ScreenData);
 
+end;
+
+//------------
+// DrawTestMode - on every screen, so nobody sings for real in the test mode
+//------------
+procedure TDisplay.DrawTestMode;
+var
+  Text: UTF8String;
+  W: real;
+  DepthTest: boolean;
+begin
+  if Ini.TestMode = 0 then
+    Exit;
+  Text := Language.Translate('TEST_MODE_BANNER');
+  DepthTest := Renderer.DepthTest;
+  Renderer.DepthTest := false;
+  SetFontFamily(0);
+  SetFontStyle(ftBold);
+  SetFontItalic(false);
+  SetFontReflection(false, 0);
+  SetFontSize(14);
+  W := TextWidth(Text) + 20;
+  Renderer.DrawQuad((RenderW - W) / 2, 0, 0, W, 17, 0.8, 0.1, 0.1, 0.9);
+  SetFontColor(1, 1, 1, 1);
+  SetFontPos((RenderW - W) / 2 + 10, 0);
+  PrintText(Text);
+  Renderer.DepthTest := DepthTest;
 end;
 
 //------------

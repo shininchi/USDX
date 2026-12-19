@@ -84,6 +84,7 @@ uses
   UHelp,
   ULanguage,
   ULog,
+  UPlayerSlots,
   UUnicodeUtils,
   SysUtils;
 
@@ -99,6 +100,7 @@ type
     iTabsSlide,
     iSortingSlide,
     iShowScoresSlide,
+    iTestModeSlide,
     iDebugSlide,
     iAVDelaySlide,
     iMicDelaySlide,
@@ -268,6 +270,7 @@ end;
 procedure TScreenOptionsGame.Leave;
 begin
   Ini.Save;
+  TestModeChanged;
   if MicTapsEnabled <> (MicTapsOption = 1) then
     MicTapsSetEnabled(MicTapsOption = 1);
   ReloadAllScreens;
@@ -322,6 +325,7 @@ begin
   AddSelectSlide('SING_OPTIONS_GAME_TABS', Ini.Tabs, ITabsTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_SORTING', Ini.Sorting, ISortingTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_SHOWSCORES', Ini.ShowScores, IShowScoresTranslated);
+  AddSelectSlide('SING_OPTIONS_GAME_TESTMODE', Ini.TestMode, IDebugTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_DEBUG', Ini.Debug, IDebugTranslated);
   UpdateCalculatedSelectSlides(true);
   // taps on the microphones as commands (UMicTaps)
