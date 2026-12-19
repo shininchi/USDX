@@ -1315,6 +1315,7 @@ begin
                   //Show Wrong Song when Tabs on Fix
                   ScreenSong.SelectNext;
                   ScreenSong.FixSelected;
+                  ScreenSong.SelectOpeningSong;
                 end
                 else
                 begin

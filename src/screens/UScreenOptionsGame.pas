@@ -99,6 +99,7 @@ type
     iSongMenuSlide,
     iTabsSlide,
     iSortingSlide,
+    iOpeningSongSlide,
     iShowScoresSlide,
     iTestModeSlide,
     iDebugSlide,
@@ -324,6 +325,7 @@ begin
   AddSelectSlide('SING_OPTIONS_GAME_SONGMENU', Ini.SongMenu, ISongMenuTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_TABS', Ini.Tabs, ITabsTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_SORTING', Ini.Sorting, ISortingTranslated);
+  AddSelectSlide('SING_OPTIONS_GAME_OPENINGSONG', Ini.OpeningSong, IOpeningSongTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_SHOWSCORES', Ini.ShowScores, IShowScoresTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_TESTMODE', Ini.TestMode, IDebugTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_DEBUG', Ini.Debug, IDebugTranslated);

@@ -84,6 +84,8 @@ type
       RandomSongOrder: CardinalArray;
       NextRandomSongIdx: cardinal;
       RandomSearchOrder: CardinalArray;
+      LastOpeningSong: integer; // not to be repeated the next time, -1 = none
+      ListOpened: boolean;      // the song list has been shown since it was loaded
 
       procedure StartMusicPreview();
       procedure StartVideoPreview();
@@ -282,6 +284,9 @@ type
 
       //Party Mode
       procedure SelectRandomSong;
+      // after opening a folder: moves from its first song to a random one,
+      // when the options say so
+      procedure SelectOpeningSong;
       procedure SelectCatSong(Target: integer); // selects CatSongs.Song[Target] in any category
       procedure SetJoker;
       procedure SetStatics;
@@ -581,6 +586,7 @@ begin
           CatSongs.ClickCategoryButton(Interaction);
           SelectNext;
           FixSelected;
+          SelectOpeningSong;
 
           //Play Music:
           AudioPlayback.PlaySound(SoundLib.Change);
@@ -647,6 +653,7 @@ begin
           CatSongs.ClickCategoryButton(I);
           SelectNext;
           FixSelected;
+          SelectOpeningSong;
 
           //Play Music:
           AudioPlayback.PlaySound(SoundLib.Change);
@@ -1278,6 +1285,7 @@ begin
               SetScrollRefresh;
 
               ResetScrollList;
+              SelectOpeningSong;
             end
             else
             begin // clicked on song
@@ -2119,6 +2127,8 @@ begin
   // reset selection
   if (Length(CatSongs.Song) > 0) then
     Interaction := 0;
+  LastOpeningSong := -1;
+  ListOpened := false;
 end;
 
 procedure TScreenSong.SyncCoversToSongs();
@@ -3109,7 +3119,10 @@ begin
   FilterDuetsInPartyMode; // in party mode
 
   if (Mode = smPartyClassic) then
-    SelectRandomSong;
+    SelectRandomSong
+  else if not ListOpened and (CatSongs.CatNumShow = -1) then
+    SelectOpeningSong; // without folders the whole list opens here
+  ListOpened := true;
 
   SetScrollRefresh;
   FixSelected;
@@ -3922,6 +3935,45 @@ begin
 
   AudioPlayback.PlaySound(SoundLib.Change);
   SetScrollRefresh;
+end;
+
+procedure TScreenSong.SelectOpeningSong;
+var
+  I, Count, Target: integer;
+begin
+  if (Ini.OpeningSong = 0) or (Mode = smPartyClassic) then
+    Exit;
+
+  // the songs to choose from, without the one of the last time
+  Count := 0;
+  for I := 0 to High(CatSongs.Song) do
+    if CatSongs.Song[I].Visible and not CatSongs.Song[I].Main and (I <> LastOpeningSong) then
+      Inc(Count);
+  if Count = 0 then
+    Exit;
+
+  Target := Random(Count);
+  for I := 0 to High(CatSongs.Song) do
+    if CatSongs.Song[I].Visible and not CatSongs.Song[I].Main and (I <> LastOpeningSong) then
+    begin
+      if Target = 0 then
+      begin
+        LastOpeningSong := I;
+        Break;
+      end;
+      Dec(Target);
+    end;
+
+  if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+  begin
+    SkipTo(CatSongs.VisibleIndex(LastOpeningSong), LastOpeningSong, CatSongs.VisibleSongs);
+    SetScrollRefresh;
+  end
+  else
+  begin
+    Interaction := LastOpeningSong;
+    FixSelected;
+  end;
 end;
 
 procedure TScreenSong.SelectRandomSong;

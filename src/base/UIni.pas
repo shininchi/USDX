@@ -145,6 +145,7 @@ type
       Difficulty:     integer;
       Language:       integer;
       SongMenu:       integer;
+      OpeningSong:    integer; // song selected on opening a folder: first or random
       TestMode:       integer; // nothing sung counts: no scores, ratings or song request data kept
       Tabs:           integer;
       TabsAtStartup:  integer; // Tabs at Startup fix
@@ -365,6 +366,7 @@ const
   IShowScores:       array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
 
   IDebug:            array[0..1] of UTF8String  = ('Off', 'On');
+  IOpeningSong:      array[0..1] of UTF8String  = ('First', 'Random');
 
   IMaxFramerate:     array[0..11] of UTF8String  = ('10', '20', '30', '40', '50', '60', '70', '80', '90', '100', '150', '200');
   IScreens:          array[0..1] of UTF8String  = ('1', '2');
@@ -498,6 +500,7 @@ var
   IShowScoresTranslated:       array[0..2] of UTF8String  = ('Off', 'WhenExists', 'On');
 
   IDebugTranslated:            array[0..1] of UTF8String  = ('Off', 'On');
+  IOpeningSongTranslated:      array[0..1] of UTF8String  = ('First', 'Random');
   IAVDelay:                    array of UTF8String;
   IMicDelay:                   array of UTF8String;
 
@@ -712,6 +715,9 @@ begin
   IShowScoresTranslated[0]            := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IShowScoresTranslated[1]            := ULanguage.Language.Translate('OPTION_VALUE_WHENEXIST');
   IShowScoresTranslated[2]            := ULanguage.Language.Translate('OPTION_VALUE_ON');
+
+  IOpeningSongTranslated[0]           := ULanguage.Language.Translate('OPTION_VALUE_FIRST');
+  IOpeningSongTranslated[1]           := ULanguage.Language.Translate('OPTION_VALUE_RANDOM');
 
   IDebugTranslated[0]                 := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IDebugTranslated[1]                 := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -1564,6 +1570,9 @@ begin
   if Language < 0 then Language := GetArrayIndex(ILanguage, 'English'); // Default to english
   if Language < 0 then Language := 0; // Default to first available
 
+  // OpeningSong
+  OpeningSong := ReadArrayIndex(IOpeningSong, IniFile, 'Game', 'OpeningSong', 1);
+
   // TestMode
   TestMode := ReadArrayIndex(IDebug, IniFile, 'Game', 'TestMode', 0);
 
@@ -1903,6 +1912,9 @@ begin
 
     // Tabs
     IniFile.WriteString('Game', 'Tabs', ITabs[Tabs]);
+
+    // OpeningSong
+    IniFile.WriteString('Game', 'OpeningSong', IOpeningSong[OpeningSong]);
 
     // TestMode
     IniFile.WriteString('Game', 'TestMode', IDebug[TestMode]);
