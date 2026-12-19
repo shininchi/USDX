@@ -15,6 +15,7 @@ are skipped.
 """
 
 import difflib
+import math
 import os
 import re
 import runpy
@@ -426,6 +427,297 @@ def unsqueezed(windows, squeezed, align):
     return windows
 
 
+SUNG_DB = -32  # quieter than this, against the loudest moment, is the band left in the vocals
+BREATH_SECONDS = 0.3  # a silence this long may be the one between two lines
+CLICK_SECONDS = 0.1  # a sound shorter than this does not end a silence
+PHRASE_PAD_SECONDS = 0.1
+LONG_LATER_SECONDS = 4.0  # the same when the line had hardly started
+LATER_SECONDS = 2.0  # a line does not start this much after where it was heard
+
+
+def breaths(levels):
+    """(start, end) of each silence of BREATH_SECONDS or more in the vocals."""
+    sounds, f = [], 0  # the stretches with voice, without clicks
+    while f < len(levels):
+        since = f
+        while f < len(levels) and levels[f] > SUNG_DB:
+            f += 1
+        if f - since >= CLICK_SECONDS * 100:
+            sounds.append((since / 100.0, f / 100.0))
+        f = max(f, since + 1)
+    edges = [0.0] + [t for sound in sounds for t in sound] + [len(levels) / 100.0]
+    return [(a, b) for a, b in zip(edges[::2], edges[1::2]) if b - a >= BREATH_SECONDS]
+
+
+# languages whose vowels sound as they are written
+PLAIN_VOWELS = ("es", "it", "ca", "gl", "eu")
+VOWELS = {"a": "aáà", "e": "eéè", "i": "iíì", "o": "oóò", "u": "uúùü"}
+VOWEL_STEP = 0.02
+CALL = re.compile(r"^[^\w]*(?:([aeou])\1*h*)(?:-h?\1+h*)*[^\w]*$", re.IGNORECASE)  # "Uh", "Ah-ah"
+
+
+def vowel_hearer(model, metadata, audio):
+    """hear(start, end): for each VOWEL_STEP, how likely (log) each vowel is
+    among the five, from the aligner's model. None for other languages."""
+    letters = metadata.get("dictionary", {})
+    if metadata.get("language") not in PLAIN_VOWELS or not all(v in letters for v in VOWELS):
+        return None
+
+    def hear(start, end):
+        import numpy as np
+        import torch
+        first = max(0.0, start - 1.0)
+        piece = torch.as_tensor(np.asarray(audio[int(first * 16000):int((end + 1.0) * 16000)], dtype=np.float32))
+        if len(piece) < 1600:
+            return []
+        # these models were trained on normalized sound: without it they
+        # hardly tell a held vowel from another
+        piece = (piece - piece.mean()) / (piece.std() + 1e-7)
+        device = next(model.parameters()).device
+        with torch.inference_mode():
+            out = model(piece.unsqueeze(0).to(device))
+            out = out.logits if metadata.get("type") == "huggingface" else out[0]
+        out = torch.log_softmax(out[0], -1).cpu().numpy()
+        frame = len(piece) / 16000.0 / len(out)
+        rows = []
+        for k in range(int((end - start) / VOWEL_STEP)):
+            row = out[min(len(out) - 1, int((start - first + k * VOWEL_STEP) / frame))]
+            heard = {v: float(np.logaddexp.reduce([row[letters[c]] for c in same if c in letters]))
+                     for v, same in VOWELS.items()}
+            total = float(np.logaddexp.reduce(list(heard.values())))
+            rows.append({v: x - total for v, x in heard.items()})
+        return rows
+    return hear
+
+
+def plain_vowel(letter):
+    return next((v for v, same in VOWELS.items() if letter and letter in same), None)
+
+
+def vowel_change(hear, before, after, start, end):
+    """Where the last vowel of a line, held, turns into the one the next
+    line opens with ("conmigooo | aaallá"), between start and end; None if
+    they are the same one or the next line opens with a consonant."""
+    last = [plain_vowel(c) for c in before.lower() if plain_vowel(c)]
+    opening = re.sub(r"[^\w]", "", after.lower()).lstrip("h")[:1]
+    if not hear or not last or plain_vowel(opening) in (None, last[-1]) or end - start < 0.3 or \
+            {last[-1], plain_vowel(opening)} == {"o", "u"}:  # heard alike when held
+        return None
+    rows = hear(start, end)
+    gains = [row[last[-1]] - row[plain_vowel(opening)] for row in rows]
+    best, total, at = 0.0, 0.0, None
+    for k, gain in enumerate(gains):
+        total += gain
+        if total > best:
+            best, at = total, k + 1
+    if at is None or at >= len(gains):
+        return None
+    # both vowels are heard clearly, or it is not such a place
+    near = int(0.5 / VOWEL_STEP)
+    held, opened = gains[max(0, at - near):at], gains[at:at + near]
+    if sum(held) / len(held) < VOWEL_CLEAR or -sum(opened) / len(opened) < VOWEL_CLEAR:
+        return None
+    return start + at * VOWEL_STEP
+
+
+def hold_calls(aligned, hear):
+    """"Ah, en la más alta": the aligner gives the long "Aaah" to the "en"
+    after it. The "Ah" lasts until its vowel turns into the next one."""
+    words = [w for seg in aligned for w in seg.get("words", []) if "start" in w and "end" in w]
+    chars = [c for seg in aligned for c in seg.get("chars") or [] if "start" in c]
+    for call, word, after in zip(words, words[1:], words[2:]):
+        if not CALL.match(call["word"]) or word["start"] - call["end"] > 0.3:
+            continue
+        change = vowel_change(hear, call["word"], word["word"], call["start"] + 0.1, after["start"])
+        if change is None and vowel_groups(word["word"]) == 1 and \
+                word["end"] - word["start"] > max(0.6, 2 * (call["end"] - call["start"])):
+            # not heard where, but it is the call that is held, not an "en"
+            change = word["end"] - 0.15
+        if change is None or change <= word["start"]:
+            continue
+        change = min(change, max(word["end"], after["start"]) - 0.08)
+        for c in chars:
+            if word["start"] <= c["start"] < change and c["start"] < word["end"]:
+                c["start"] = round(change, 3)
+        call["end"] = word["start"] = round(change, 3)
+        word["end"] = max(word["end"], round(change + 0.05, 3))
+
+
+def open_after_breath(windows, aligned, levels, hear):
+    """"Ah-ah-allá donde vaya": the aligner may put the first word where its
+    held vowel ends (3 s late). A line that opens with a vowel starts with
+    the voice after the breath, if that vowel is heard from there on."""
+    words = [w for seg in aligned for w in seg.get("words", [])]
+    counts = [len(w["text"].split()) for w in windows]
+    if not hear or sum(counts) != len(words):
+        return
+    silences, n = breaths(levels), 0
+    for count in counts[:-1]:
+        n += count
+        last, word = words[n - 1], words[n]
+        vowel = plain_vowel(re.sub(r"[^\w]", "", word["word"].lower()).lstrip("h")[:1])
+        if not vowel or "start" not in word or "start" not in last:
+            continue
+        breath = next((s for s in reversed(silences) if last["start"] < s[0] and s[1] < word["start"]), None)
+        if not breath or word["start"] - breath[1] < 0.5:
+            continue
+        rows = hear(breath[1], word["start"])
+        mean = {v: sum(row[v] for row in rows) / len(rows) for v in VOWELS} if rows else {}
+        if not mean or mean[vowel] - max(x for v, x in mean.items() if v != vowel) < VOWEL_CLEAR:
+            continue
+        was, start = word["start"], round(breath[1], 3)
+        for seg in aligned:
+            at = [c for c in seg.get("chars") or [] if c.get("start") == was]
+            if at and any(w is word for w in seg.get("words", [])):
+                at[0]["start"] = start
+        word["start"] = start
+        if last.get("end", 0.0) > breath[0]:
+            last["end"] = round(max(last["start"] + 0.05, breath[0]), 3)
+        print("[lyrics] %s starts with the voice, %.1f s before" % (word["word"], was - start), flush=True)
+
+
+def call_between(hear, vowel, silences, start, end):
+    """(silence before, silence after) of the stretch of voice of a line that
+    is only a call ("Uh"): the only one between two breaths there, or the
+    one that sounds most like its vowel; None if none does."""
+    near = [s for s in silences if s[1] > start and s[0] < end]
+    best = None
+    alone = [(a, b) for a, b in zip(near, near[1:]) if b[0] - a[1] >= 0.3]
+    if len(alone) == 1:
+        return alone[0]
+    for a, b in alone:
+        rows = hear(a[1], b[0])
+        if not rows:
+            continue
+        # a held "u" and a held "o" are heard alike
+        alike = "ou" if vowel in "ou" else vowel
+        mean = {v: sum(row[v] for row in rows) / len(rows) for v in VOWELS if v not in alike}
+        own = sum(math.log(sum(math.exp(row[v]) for v in alike)) for row in rows) / len(rows)
+        clear = own - max(mean.values())
+        if clear > CALL_CLEAR and (best is None or clear > best[0]):
+            best = (clear, a, b)
+    return best and best[1:]
+
+
+VOWEL_CLEAR = 0.5  # how much likelier (log) each of the two vowels is on its side, on average
+CALL_CLEAR = 0.3  # how much likelier (log) its vowel is than the others, on average
+
+
+def windows_by_breaths(windows, aligned, levels, align, hear=None):
+    """The windows of lyrics without times, from one breath to another.
+    Whisper does not write a long "Aaah", so the line that opens with it got
+    a window from its first real word on, and the line before held its last
+    word over the "Aaah" (Peregrino: "Ah, en la más alta cabaña" 2 s late,
+    "Allá" 3 s). The singer breathes between lines: the longest silence
+    around the place where one ends and the next one starts parts them. The
+    lines sung in one breath are aligned together to find where each of
+    them starts, or parted where one vowel turns into the other (hear)."""
+    words = [w for seg in aligned for w in seg.get("words", [])]
+    counts = [len(w["text"].split()) for w in windows]
+    if not levels or sum(counts) != len(words):
+        return windows
+    silences = breaths(levels)
+    if not silences:
+        return windows
+    lines, n = [], 0
+    for count in counts:
+        lines.append([w["start"] for w in words[n:n + count] if "start" in w])
+        n += count
+    if not all(lines):
+        return windows
+    # the silence before each line; None where it goes on from the one before
+    before = [None] * len(windows)
+    used = 0.0
+    for i in range(1, len(windows)):
+        first = max(used, lines[i - 1][-2] if len(lines[i - 1]) > 1 else lines[i - 1][0])
+        # up to its second word, which may be lost far away ("Pronto", 19 s
+        # later). A longer silence counts only right after the line starts:
+        # what sounds before it is the end of the line before ("río | Mírame"),
+        # while a word held for long is in its place ("Somooos, cowboys")
+        last = (lines[i][1] if len(lines[i]) > 1 else lines[i][0] + 1.0) + PHRASE_PAD_SECONDS
+        near = [s for s in silences if s[0] >= first and s[1] <= min(
+            last, lines[i][0] + (LONG_LATER_SECONDS if s[0] <= lines[i][0] + 1.0 else LATER_SECONDS))]
+        if near:
+            # backing vocals ("Mírame (¿dónde?)") come after a silence too
+            backing = "(" in windows[i - 1]["text"][1:]
+            before[i] = near[-1] if backing else max(near, key=lambda s: s[1] - s[0])
+            used = before[i][1]
+    for i in range(1, len(windows) - 1):
+        call = CALL.match(windows[i]["text"])
+        if hear and call:
+            found = call_between(hear, call.group(1).lower(), silences, lines[i - 1][-1],
+                                 (lines[i + 1][1] if len(lines[i + 1]) > 1 else lines[i + 1][0]) + LATER_SECONDS)
+            if found:
+                before[i], before[i + 1] = found
+    first = [s for s in silences if s[0] <= lines[0][0] and s[1] <= lines[0][-1]]
+    result, i = [], 0
+    while i < len(windows):
+        j = i + 1
+        while j < len(windows) and before[j] is None:
+            j += 1
+        opening = before[i] if i else (first[-1] if first else None)
+        start = opening[1] - PHRASE_PAD_SECONDS if opening else windows[i]["start"]
+        if j < len(windows):
+            end = before[j][0] + PHRASE_PAD_SECONDS
+        else:
+            # a last word put in the silence after the voice is sung before it
+            end = next((s[0] for s in silences if s[1] > lines[-1][-1] and s[0] > max(start, lines[-1][0] - LATER_SECONDS)),
+                       windows[-1]["end"]) + PHRASE_PAD_SECONDS
+        block = [dict(w) for w in windows[i:j]]
+        block[0]["start"], block[-1]["end"] = max(0.0, start), end
+        if j - i > 1:
+            starts = None
+            try:
+                found = [w for seg in align([{"text": " ".join(w["text"] for w in block),
+                                              "start": block[0]["start"], "end": end}]).get("segments", [])
+                         for w in seg.get("words", [])]
+                at, starts = 0, []
+                for w in block:
+                    starts.append(found[at].get("start") if at < len(found) else None)
+                    at += len(w["text"].split())
+            except Exception as e:
+                print("[lyrics] lines in one breath not placed again: %s" % e, flush=True)
+            if not starts or None in starts or any(b - a < 0.3 for a, b in zip(starts, starts[1:])):
+                result.extend(windows[i:j])
+                i = j
+                continue
+            old = [lines[k][0] for k in range(i, j)]
+
+            def parted(starts):
+                parts = [dict(w) for w in block]
+                for k in range(1, len(parts)):
+                    parts[k - 1]["end"] = starts[k] + PHRASE_PAD_SECONDS
+                    parts[k]["start"] = starts[k] - PHRASE_PAD_SECONDS
+                return parts
+
+            def surety(parts):
+                scores = [w.get("score") or 0.0 for seg in align(parts).get("segments", []) for w in seg.get("words", [])]
+                return sum(scores) / max(1, len(scores))
+            # where they started before, if the aligner is surer of it
+            edges = [block[0]["start"]] + old[1:] + [end]
+            choices = [parted(starts)]
+            if all(b - a >= 0.3 for a, b in zip(edges, edges[1:])):
+                choices.append(parted(old))
+            block = max(choices, key=surety) if len(choices) > 1 else choices[0]
+            # a held vowel belongs to the line that has it
+            at = 0
+            for k in range(1, len(block)):
+                at += len(block[k - 1]["text"].split())
+                after = [found[at + 1].get("start", 0.0)] if at + 1 < len(found) else []
+                after += lines[i + k][1:2]
+                change = vowel_change(hear, block[k - 1]["text"], block[k]["text"],
+                                      min(found[at - 1].get("start", end), lines[i + k - 1][-1]) + 0.1,
+                                      max(after) if after else 0.0)
+                if change and block[k - 1]["start"] + 0.3 < change < block[k]["end"] - 0.3:
+                    block[k - 1]["end"] = change + PHRASE_PAD_SECONDS
+                    block[k]["start"] = change - PHRASE_PAD_SECONDS
+        result.extend(block)
+        i = j
+    print("[lyrics] %d of %d lines placed between two breaths"
+          % (sum(1 for b in before if b) + 1, len(windows)), flush=True)
+    return result
+
+
 VOICE_DB = -40  # below this (against the loudest moment) the voice is silent
 TAIL_DB = 20    # a syllable ends this far below its own peak: echo, reverb
 LEAP_SEMITONES = 9  # a held word that ends this far from its own pitch...
@@ -607,10 +899,11 @@ LEAP_HELD_SECONDS = 0.3  # the voice before such a leap held this long (a shorte
 BACKING_GAP_SECONDS = 3.0  # backing vocals ("no~, no~") may pause this long between their words
 
 
-def voiced_runs(audio, start, end):
+def voiced_runs(audio, start, end, levels=None):
     """(start, end, semitones) of each stretch the voice sings in, by its
     pitch (the level counts reverb and backing voices), with its median
-    pitch; None if unknown."""
+    pitch; None if unknown. With levels, a pitch under VOICE_DB is the
+    band left in the vocals, not the voice."""
     if audio is None or end - start < 0.2:
         return None
     try:
@@ -623,6 +916,9 @@ def voiced_runs(audio, start, end):
         return None
     semis = 12 * np.log2(np.where(voiced, f0, np.nan) / 440.0)
     sung = list(~np.isnan(semis))
+    if levels:
+        first = int(start * 100)
+        sung = [s and (first + k >= len(levels) or levels[first + k] > VOICE_DB) for k, s in enumerate(sung)]
     runs, k = [], 0
     while k < len(sung):
         if not sung[k]:
@@ -632,7 +928,7 @@ def voiced_runs(audio, start, end):
         while k < len(sung) and sung[k]:
             k += 1
         if k - a >= BLIP_FRAMES:
-            runs.append((start + a / 100.0, start + k / 100.0, float(np.median(semis[a:k]))))
+            runs.append((start + a / 100.0, start + k / 100.0, float(np.nanmedian(semis[a:k]))))
     return runs
 
 
@@ -791,7 +1087,8 @@ def trim_line_edges(aligned, levels, audio=None):
                     w["end"] = min(w["end"], sung[0])
                     w["start"] = min(w["start"], w["end"] - 0.05)
         next_start = lines[n + 1][0]["start"] if n + 1 < len(lines) else last["end"] + 5.0
-        runs = voiced_runs(audio, last["start"], max(last["end"], (group[-1]["end"] if group else 0)) + 0.1)
+        runs = voiced_runs(audio, last["start"], max(last["end"], (group[-1]["end"] if group else 0)) + 0.1,
+                           levels if group else None)
         if group:
             place_backing(last, group, runs, next_start)
         elif runs:
@@ -846,6 +1143,11 @@ def install(lyrics_path):
             if squeezed:
                 windows = unsqueezed(windows, squeezed, align_lines)
                 result = align_lines(windows)
+            hear = vowel_hearer(model, metadata, audio)
+            windows = windows_by_breaths(windows, result.get("segments", []), levels, align_lines, hear)
+            result = align_lines(windows)
+            open_after_breath(windows, result.get("segments", []), levels, hear)
+            hold_calls(result.get("segments", []), hear)
             trim_line_edges(result.get("segments", []), levels, audio)
             return result
         return original_align(segments, model, metadata, audio, *args, **kwargs)

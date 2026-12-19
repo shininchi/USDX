@@ -1090,6 +1090,8 @@ def give_time_to_empty_notes(notes, beat_seconds):
 
 
 SQUEEZED_SECONDS = 0.1  # a word sung in less than this was given no time by the aligner
+CALL = re.compile(r"^\W*(?=\w{2})([aeou])\1*h*(?:-h?\1+h*)*\W*$", re.IGNORECASE)  # "Ah", "Uh", "Ooh"
+AFTER_CALL_SECONDS = 0.15  # what a squeezed word takes from one of them
 HELD_WORD_SECONDS = 1.0  # by the word before it, held this long
 SYLLABLE_ROOM_SECONDS = 0.25  # what each syllable of that word keeps
 
@@ -1098,7 +1100,8 @@ def give_time_to_squeezed_words(notes, beat_seconds, split):
     """The aligner sometimes holds a word for over a second and leaves the
     next one an instant ("la" 1.7 s, "A3" 0.04 s, all of them sung in that
     time). The held word keeps time for its syllables, the rest goes to the
-    squeezed one. Returns nothing."""
+    squeezed one. A held "Ah" is as long as it sounds ("Aaah, en la más
+    alta"): the word after it takes just what it needs. Returns nothing."""
     ws = words(notes)
     for word, following in zip(ws, ws[1:]):
         last, squeezed = word[-1], following[0]
@@ -1107,6 +1110,8 @@ def give_time_to_squeezed_words(notes, beat_seconds, split):
             continue
         syllables = len(split(last.text.strip()) or [last.text]) if split else 1
         end = last.start + int(round(syllables * SYLLABLE_ROOM_SECONDS / beat_seconds))
+        if CALL.match("".join(n.text for n in word).strip()):
+            end = max(end, min(squeezed.start, squeezed.end - int(round(AFTER_CALL_SECONDS / beat_seconds))))
         squeezed.length += squeezed.start - end
         squeezed.start = end
         last.length = end - last.start
@@ -1390,6 +1395,111 @@ APART_IN_WORD_SECONDS = 1.0  # no word stops this long between two syllables
 QUIETER_THAN_WORD_DB = 12  # the word sung, and this much quieter: noise before or after it
 
 
+SQUEEZED_WORD_SECONDS = 0.5  # from first to last syllable of a word left no time
+CONSONANT_DIP_DB = 4  # how much a consonant takes from a held voice
+HELD_ALONE_SECONDS = 0.5  # what the held word keeps at least
+HELD_NOTES = 4  # a word on more notes than these is a melisma ("Allá~~~~"), which dips by itself
+WORD_ALREADY_THERE_SECONDS = 0.2  # a dip this close to the next word is that word
+
+
+def word_on_the_hold(notes, levels, gap, beat_seconds):
+    """The aligner often gives a held word all the time and the next one an
+    instant at the end ("Taaan duuu raaa" as a long "Tan" and "dura" in 0.3 s).
+    The voice tells: the first consonant of the next word dips its loudness
+    in the middle of the hold, and its last syllable comes on the next change
+    of pitch. A word that starts with a vowel has no such dip. Returns the new list of notes."""
+    if not levels:
+        return notes
+    ws = words(notes)
+    out = []
+    i = 0
+    first_frame = lambda beat: int((gap + beat * beat_seconds) / PITCH_FRAME)
+
+    def level_at(frame):
+        part = sorted(levels[max(0, frame - 2):frame + 3])
+        return part[len(part) // 2] if part else -100
+
+    while i < len(ws):
+        word = ws[i]
+        following = ws[i + 1] if i + 1 < len(ws) else None
+        held_from = next((k for k in range(len(word) - 1, -1, -1) if not word[k].is_continuation), 0)
+        held = word[held_from:]
+        fits = following is not None and not starts_sentence(following[0].text) and \
+            following[0].text.strip()[:1].lower() not in "aeiouáéíóúühy" and len(held) <= HELD_NOTES and \
+            (held[-1].end - held[0].start) * beat_seconds >= HELD_WORD_SECONDS and \
+            (following[0].start - held[-1].end) * beat_seconds <= HELD_ON_GAP_SECONDS
+        sung = [n for n in following if not n.is_continuation] if fits else []
+        if not sung or (sung[-1].start - sung[0].start) * beat_seconds > SQUEEZED_WORD_SECONDS or \
+                (len(sung) == 1 and sung[0].length * beat_seconds > SQUEEZED_WORD_SECONDS):
+            out.extend(word)
+            i += 1
+            continue
+        a = first_frame(held[0].start + round(HELD_ALONE_SECONDS / beat_seconds))
+        b = first_frame(following[0].start - round(WORD_ALREADY_THERE_SECONDS / beat_seconds))
+        usual = sorted(levels[first_frame(held[0].start):first_frame(held[-1].end)] or [-100])
+        usual = usual[len(usual) // 2]
+        dips = [(level_at(f), f) for f in range(a, b)]
+        deepest = min(dips) if dips else (0, a)
+        if deepest[0] > usual - CONSONANT_DIP_DB:
+            out.extend(word)
+            i += 1
+            continue
+        cut = int(round((deepest[1] * PITCH_FRAME - gap) / beat_seconds))
+        span = held + following
+        inside = next((n for n in span if n.end > cut), None)
+        if inside is None:
+            out.extend(word)
+            i += 1
+            continue
+        cut = max(cut, inside.start)  # a dip between two notes: the later one
+        # the last syllable: where the pitch changes after the first one
+        last_cut = None
+        if len(sung) > 1:
+            last_cut = next((n.start for m, n in zip(span, span[1:]) if n.pitch != m.pitch and
+                             (n.start - cut) * beat_seconds >= MIN_TRIMMED_SECONDS), None)
+        if len(sung) > 1 and last_cut is None:
+            out.extend(word)
+            i += 1
+            continue
+        pieces = []
+        for note in span:
+            if note.start < cut < note.end:
+                pieces.append(Note(note.kind, note.start, cut - note.start, note.pitch, "~"))
+                pieces.append(Note(note.kind, cut, note.end - cut, note.pitch, "~"))
+            else:
+                pieces.append(Note(note.kind, note.start, note.length, note.pitch, "~"))
+        texts = {cut: sung[0].text.rstrip(" ")}
+        if last_cut is not None:
+            texts[last_cut] = sung[-1].text.rstrip(" ")
+        middle = sung[1:-1]
+        if middle:  # the syllables between them share the way
+            step = (last_cut - cut) // (len(middle) + 1)
+            for k, note in enumerate(middle):
+                beat = cut + step * (k + 1)
+                host = next((p for p in pieces if p.start <= beat < p.end), None)
+                if host is None:
+                    continue
+                if host.start < beat:
+                    pieces.insert(pieces.index(host) + 1, Note(host.kind, beat, host.end - beat, host.pitch, "~"))
+                    host.length = beat - host.start
+                texts[beat] = note.text.rstrip(" ")
+        before = [p for p in pieces if p.end <= cut]
+        if not before or any(p not in {n.start for n in pieces} for p in texts):
+            out.extend(word)
+            i += 1
+            continue
+        pieces[0].text = held[0].text.rstrip(" ")
+        before[-1].text = before[-1].text.rstrip(" ") + " "
+        for piece in pieces:
+            if piece.start in texts:
+                piece.text = texts[piece.start]
+        pieces[-1].text = pieces[-1].text.rstrip(" ") + " "
+        out.extend(word[:held_from])
+        out.extend(pieces)
+        i += 2
+    return out
+
+
 def move_silent_syllables(notes, track, levels, gap, beat_seconds):
     """A note of a word where nobody sings goes: a held note after the voice
     stopped is dropped, and a syllable there ("gual", placed after the singer
@@ -1408,12 +1518,16 @@ def move_silent_syllables(notes, track, levels, gap, beat_seconds):
         frames = track[max(0, a):max(0, b)]
         if note.length < 1:
             return True
+        # the pitch tracker also follows what bleeds from the band into the
+        # separated vocals, 30 to 60 dB under the voice: that is no voice
+        level = note_level(note, levels, gap, beat_seconds)
+        if level < SILENT_DB:
+            return True
         if np.isnan(frames).mean() < SILENT_SHARE:
             return False
         # a sound without pitch this far from the rest of its word, or this
         # much quieter than it, is not its syllable
-        level = note_level(note, levels, gap, beat_seconds)
-        return level < SILENT_DB or level < loudest - QUIETER_THAN_WORD_DB or \
+        return level < loudest - QUIETER_THAN_WORD_DB or \
             (following is not None and (following.start - note.end) * beat_seconds >= APART_IN_WORD_SECONDS)
 
     out = []
@@ -1569,6 +1683,7 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         merged = last_syllable_on_its_hold(merged, beat_seconds)
         number_on_its_hold(merged)
         merged = move_silent_syllables(merged, pitch_track, levels, gap_ms / 1000.0, beat_seconds)
+        merged = word_on_the_hold(merged, levels, gap_ms / 1000.0, beat_seconds)
     if lyric_lines:
         lines = lines_like_lyrics(merged, lyric_lines)
     else:
