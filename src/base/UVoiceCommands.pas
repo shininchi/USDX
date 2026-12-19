@@ -751,7 +751,8 @@ begin
     if Plain <> '' then
     begin
       Candidate := BestName(Plain, Known, CandidateScore);
-      if (Candidate <> '') and (CandidateScore > Score) then
+      // as good: what was heard without the hint, which turns Paula into Paola
+      if (Candidate <> '') and (CandidateScore >= Score) then
       begin
         Name := Candidate;
         Score := CandidateScore;
