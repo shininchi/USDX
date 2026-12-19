@@ -129,6 +129,7 @@ uses
   SysUtils,
   Math,
   UCommon,
+  UDraw,
   UGraphic,
   UNote,
   USkins,
@@ -690,7 +691,7 @@ begin
           end;
         end;
 
-        if (PlayersPlay = 6) then
+        if (PlayersLayout = 6) and not SharedNoteLines then
         begin
           if (P <= 2) then
           begin
@@ -706,7 +707,7 @@ begin
       end;
 
       // calculate area where notes of this player are drawn
-      case PlayersPlay of
+      case PlayersLayout of
         1: begin
              Bottom := Skin_P2_NotesB+10;
              Top := Bottom-105;

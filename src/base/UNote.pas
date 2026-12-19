@@ -156,6 +156,10 @@ function  GetTimeFromBeat(Beat: integer; SelfSong: TSong = nil): real;
 
 procedure SingJukebox(Screen: TScreenJukebox);
 
+{** The screens have no places of their own for five players: they take those
+ * for six players and leave the last one out. *}
+function PlayersLayout: integer;
+
 implementation
 
 uses
@@ -177,6 +181,15 @@ uses
   USkins,
   USongs,
   UThemes;
+
+function PlayersLayout: integer;
+begin
+  if PlayersPlay = 5 then
+    Result := 6
+  else
+    Result := PlayersPlay;
+end;
+
 
 procedure TPlayer.SetScore(newScore: real);
 begin

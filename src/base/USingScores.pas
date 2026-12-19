@@ -671,7 +671,7 @@ begin
     begin
       // DIRTY HACK for 4/6 players one screen
       if (Screens = 2) or (PlayersPlay <= 3) then
-        aPlayers[CurPlayer].Position := GetPositionbyPlayernum(PlC[I], J) or (I shl 7)
+        aPlayers[CurPlayer].Position := GetPositionbyPlayernum(PlC[0], J) or (I shl 7)
       else
         aPlayers[CurPlayer].Position := J;
 
@@ -767,6 +767,34 @@ begin
 end;
 
 {**
+ * five players on one screen have the places of six: this is how far to the
+ * right a player's score goes, so the five of them fill the whole row
+ *}
+function FivePlayersShift(const Player: integer): integer;
+var
+  First, Last, Own: integer;
+begin
+  Result := 0;
+  if (PlayersPlay <> 5) or (Screens <> 1) or CurrentSong.isDuet then
+    Exit;
+
+  // a theme may place the scores in some other way than in one row
+  if (Theme.Sing.Solo6PP1.ScoreBackground.Y <> Theme.Sing.Solo6PP6.ScoreBackground.Y) then
+    Exit;
+
+  First := Theme.Sing.Solo6PP1.ScoreBackground.X;
+  Last  := Theme.Sing.Solo6PP6.ScoreBackground.X;
+  case Player of
+    1: Own := Theme.Sing.Solo6PP2.ScoreBackground.X;
+    2: Own := Theme.Sing.Solo6PP3.ScoreBackground.X;
+    3: Own := Theme.Sing.Solo6PP4.ScoreBackground.X;
+    4: Own := Theme.Sing.Solo6PP5.ScoreBackground.X;
+    else Exit;
+  end;
+  Result := First + Round((Last - First) * Player / 4) - Own;
+end;
+
+{**
  * draws a popup by pointer
  *}
 procedure TSingScores.DrawPopUp(const PopUp: PScorePopUp);
@@ -798,10 +826,10 @@ var
     aPositions[PIndex].PUW := themeElements.ScoreBackground.W;
     aPositions[PIndex].PUH := themeElements.ScoreBackground.H;
 
-    aPositions[PIndex].PUStartX := themeElements.ScoreBackground.X;
+    aPositions[PIndex].PUStartX := themeElements.ScoreBackground.X + FivePlayersShift(PopUp.Player);
     aPositions[PIndex].PUStartY := themeElements.Score.Y + yOffset;
 
-    aPositions[PIndex].PUTargetX := themeElements.ScoreBackground.X;
+    aPositions[PIndex].PUTargetX := themeElements.ScoreBackground.X + FivePlayersShift(PopUp.Player);
     aPositions[PIndex].PUTargetY := themeElements.Score.Y;
 
   end;
@@ -833,7 +861,7 @@ begin
 
         // DIRTY HACK
         // correct position for duet with 3/6 players and 4/6 players in one screen
-        if (Screens = 1) and ((PlayersPlay = 4) or (PlayersPlay = 6)) then
+        if (Screens = 1) and ((PlayersPlay = 4) or (PlayersLayout = 6)) then
         begin
           if (PlayersPlay = 4) then
           begin
@@ -857,7 +885,7 @@ begin
             end;
           end;
 
-          if (PlayersPlay = 6) then
+          if (PlayersLayout = 6) then
           begin
             if (CurrentSong.isDuet) then
             begin
@@ -888,7 +916,7 @@ begin
 
           if (CurrentSong.isDuet) then
           begin
-            if ((PlayersPlay = 3) or (PlayersPlay = 6)) then
+            if ((PlayersPlay = 3) or (PlayersLayout = 6)) then
             begin
               case (PopUp.Player) of
                 0, 3, 6: aPositionsInternal(PIndex, Theme.Sing.Duet3PP1);
@@ -899,7 +927,7 @@ begin
           end
           else
           begin
-          if ((PlayersPlay = 3) or (PlayersPlay = 6)) then
+          if ((PlayersPlay = 3) or (PlayersLayout = 6)) then
             begin
               case (PopUp.Player) of
                 0, 3, 6: aPositionsInternal(PIndex, Theme.Sing.Solo3PP1);
@@ -1056,12 +1084,12 @@ var
   Drawing: boolean;
   procedure updatePosition(themeElements: TThemeSingPlayer);
   begin
-    Position.BGX := themeElements.ScoreBackground.X;
+    Position.BGX := themeElements.ScoreBackground.X + FivePlayersShift(Index);
     Position.BGY := themeElements.ScoreBackground.Y;
     Position.BGW := themeElements.ScoreBackground.W;
     Position.BGH := themeElements.ScoreBackground.H;
 
-    Position.TextX     := themeElements.Score.X;
+    Position.TextX     := themeElements.Score.X + FivePlayersShift(Index);
     Position.TextY     := themeElements.Score.Y;
     Position.TextFont  := themeElements.Score.Font;
     Position.TextStyle := themeElements.Score.Style;
@@ -1077,7 +1105,7 @@ begin
 
   // DIRTY HACK
   // correct position for duet with 3/6 players and 4/6 players one screen
-  if (Screens = 1) and ((PlayersPlay = 4) or (PlayersPlay = 6)) then
+  if (Screens = 1) and ((PlayersPlay = 4) or (PlayersLayout = 6)) then
   begin
 
     Position := aPositions[Players[Index].Position and 127];
@@ -1144,7 +1172,7 @@ begin
 
         Drawing := true;
 
-        if (CurrentSong.isDuet) and ((PlayersPlay = 3) or (PlayersPlay = 6)) then
+        if (CurrentSong.isDuet) and ((PlayersPlay = 3) or (PlayersLayout = 6)) then
         begin
           case Index of
             0, 3, 6: updatePosition(Theme.Sing.Duet3PP1);
@@ -1194,7 +1222,7 @@ var
   Drawing: boolean;
   procedure updatePosition(themeElements: TThemeSingPlayer);
   begin
-    Position.RBX := themeElements.SingBar.X;
+    Position.RBX := themeElements.SingBar.X + FivePlayersShift(Index);
     Position.RBY := themeElements.SingBar.Y;
     Position.RBW := themeElements.SingBar.W;
     Position.RBH := themeElements.SingBar.H;
@@ -1209,7 +1237,7 @@ begin
 
   // DIRTY HACK
   // correct position for duet with 3/6 players and 4/6 players in one screen
-  if (Screens = 1) and ((PlayersPlay = 4) or (PlayersPlay = 6)) then
+  if (Screens = 1) and ((PlayersPlay = 4) or (PlayersLayout = 6)) then
   begin
     Drawing := true;
 
@@ -1278,7 +1306,7 @@ begin
 
         // DIRTY HACK
         // correct position for duet with 3/6 players
-        if (CurrentSong.isDuet) and ((PlayersPlay = 3) or (PlayersPlay = 6)) then
+        if (CurrentSong.isDuet) and ((PlayersPlay = 3) or (PlayersLayout = 6)) then
         begin
           case Index of
             0, 3, 6: updatePosition(Theme.Sing.Duet3PP1);

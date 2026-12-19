@@ -3793,8 +3793,8 @@ begin
     if (Ini.Players = 3) then
       prefix := 'FourP';
 
-    // 6 players 1 screen
-    if (Ini.Players = 4) then
+    // 5 and 6 players 1 screen
+    if (Ini.Players >= 4) then
       prefix := 'SixP';
   end;
 

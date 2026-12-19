@@ -2042,7 +2042,7 @@ begin
     end;
   end;
 
-  if (PlayersPlay = 6) then
+  if (PlayersLayout = 6) then
   begin
     if (Screens = 1) then
     begin
@@ -2281,7 +2281,7 @@ begin
     // Duet Singers
     if (CatSongs.Song[Interaction].isDuet) then
     begin
-      if (PlayersPlay = 3) or (PlayersPlay = 6) then
+      if (PlayersPlay = 3) or (PlayersLayout = 6) then
       begin
         Text[Text3PlayersDuetSingerP1].Visible := true;
         Text[Text3PlayersDuetSingerP2].Visible := true;
@@ -2291,11 +2291,11 @@ begin
         Statics[Static3PlayersDuetSingerP2].Visible := true;
         Statics[Static3PlayersDuetSingerP3].Visible := true;
 
-        if (Screens = 1) and (PlayersPlay = 6) then
+        if (Screens = 1) and (PlayersLayout = 6) then
         begin
           Statics[Static6PlayersDuetSingerP4].Visible := true;
           Statics[Static6PlayersDuetSingerP5].Visible := true;
-          Statics[Static6PlayersDuetSingerP6].Visible := true;
+          Statics[Static6PlayersDuetSingerP6].Visible := (PlayersPlay = 6);
         end;
       end
       else
@@ -2316,7 +2316,7 @@ begin
       // Set duet texts
       if (DuetChange) then
       begin
-        if (PlayersPlay = 3) or (PlayersPlay = 6) then
+        if (PlayersPlay = 3) or (PlayersLayout = 6) then
         begin
           if (PlayersPlay = 3) then
           begin
@@ -2348,7 +2348,7 @@ begin
       end
       else
       begin
-        if (PlayersPlay = 3) or (PlayersPlay = 6) then
+        if (PlayersPlay = 3) or (PlayersLayout = 6) then
         begin
           if (PlayersPlay = 3) then
           begin
@@ -3011,8 +3011,7 @@ begin
   if Mode = smMedley then
     Mode := smNormal;
 
-  if Ini.Players <= 3 then PlayersPlay := Ini.Players + 1;
-  if Ini.Players  = 4 then PlayersPlay := 6;
+  PlayersPlay := IPlayersVals[Ini.Players];
 
   // The player-selection screen normally initializes Player. When players are
   // selected after the song, however, the song screen is shown first.

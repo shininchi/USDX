@@ -256,6 +256,18 @@ procedure TScreenSingView.SwapToScreen(Screen: integer);
   begin
     setVisible(elements, ScreenSing.Settings.AvatarsVisible);
   end;
+  // players 4 to 6 go beside the one they share the line with
+  procedure placeSixth(frame, avatar, name: integer; const own, partner: TThemeSingPlayer);
+  var
+    Shift: real;
+  begin
+    Shift := 0;
+    if SharedNoteLines then
+      Shift := partner.AvatarFrame.X + partner.AvatarFrame.W + 3 - own.AvatarFrame.X;
+    ScreenSing.Statics[frame].Texture.X := own.AvatarFrame.X + Shift;
+    ScreenSing.Statics[avatar].Texture.X := own.Avatar.X + Shift;
+    ScreenSing.Text[name].X := own.Name.X + Shift;
+  end;
 begin
   { if screens = 2 and playerplay <= 3 the 2nd screen shows the
     textures of screen 1 }
@@ -340,7 +352,7 @@ begin
     end;
   end;
 
-  if (PlayersPlay = 3) or ((PlayersPlay = 6) and (Screens = 2)) then
+  if (PlayersPlay = 3) or ((PlayersLayout = 6) and (Screens = 2)) then
   begin
     if (CurrentSong.isDuet) then
     begin
@@ -348,9 +360,10 @@ begin
       begin
         maybeShow([
           StaticDuetP1ThreeP[1], StaticDuetP1ThreePAvatar[1],
-          StaticDuetP2M[1], StaticDuetP2MAvatar[1],
-          StaticDuetP3R[1], StaticDuetP3RAvatar[1]
+          StaticDuetP2M[1], StaticDuetP2MAvatar[1]
         ]);
+        if (PlayersPlay <> 5) then
+          maybeShow([StaticDuetP3R[1], StaticDuetP3RAvatar[1]]);
       end;
 
       if (Screen = 1) then
@@ -368,9 +381,10 @@ begin
       begin
         maybeShow([
           StaticP1ThreeP[1], StaticP1ThreePAvatar[1],
-          StaticP2M[1], StaticP2MAvatar[1],
-          StaticP3R[1], StaticP3RAvatar[1]
+          StaticP2M[1], StaticP2MAvatar[1]
         ]);
+        if (PlayersPlay <> 5) then
+          maybeShow([StaticP3R[1], StaticP3RAvatar[1]]);
       end;
 
       if (Screen = 1) then
@@ -407,8 +421,8 @@ begin
     end;
   end;
 
-  // 6 Players in 1 Screen
-  if (PlayersPlay = 6) and (Screens = 1) then
+  // 5 and 6 Players in 1 Screen
+  if (PlayersLayout = 6) and (Screens = 1) then
   begin
     if (CurrentSong.isDuet) then
     begin
@@ -417,20 +431,25 @@ begin
         StaticP2DuetSixP, StaticP2DuetSixPAvatar,
         StaticP3DuetSixP, StaticP3DuetSixPAvatar,
         StaticP4DuetSixP, StaticP4DuetSixPAvatar,
-        StaticP5DuetSixP, StaticP5DuetSixPAvatar,
-        StaticP6DuetSixP, StaticP6DuetSixPAvatar
+        StaticP5DuetSixP, StaticP5DuetSixPAvatar
       ]);
+      if (PlayersPlay = 6) then
+        maybeShow([StaticP6DuetSixP, StaticP6DuetSixPAvatar]);
     end
     else
     begin
+      placeSixth(StaticP4SixP, StaticP4SixPAvatar, TextP4SixP, Theme.Sing.Solo6PP4, Theme.Sing.Solo6PP1);
+      placeSixth(StaticP5SixP, StaticP5SixPAvatar, TextP5SixP, Theme.Sing.Solo6PP5, Theme.Sing.Solo6PP2);
+      placeSixth(StaticP6SixP, StaticP6SixPAvatar, TextP6SixP, Theme.Sing.Solo6PP6, Theme.Sing.Solo6PP3);
       maybeShow([
         StaticP1SixP, StaticP1SixPAvatar,
         StaticP2SixP, StaticP2SixPAvatar,
         StaticP3SixP, StaticP3SixPAvatar,
         StaticP4SixP, StaticP4SixPAvatar,
-        StaticP5SixP, StaticP5SixPAvatar,
-        StaticP6SixP, StaticP6SixPAvatar
+        StaticP5SixP, StaticP5SixPAvatar
       ]);
+      if (PlayersPlay = 6) then
+        maybeShow([StaticP6SixP, StaticP6SixPAvatar]);
     end;
   end;
 
@@ -767,7 +786,7 @@ begin
 
   if ScreenAct = 2 then
   begin
-    case PlayersPlay of
+    case PlayersLayout of
       4:
       begin
         ScreenSing.Text[TextP1TwoP].Text := ScreenSing.PlayerNames[3];
@@ -798,6 +817,11 @@ begin
           ScreenSing.Text[TextP1ThreeP].Text := ScreenSing.PlayerNames[4];
           ScreenSing.Text[TextP2M].Text      := ScreenSing.PlayerNames[5];
           ScreenSing.Text[TextP3R].Text      := ScreenSing.PlayerNames[6];
+        end;
+        if (PlayersPlay = 5) then
+        begin
+          ScreenSing.Text[TextDuetP3R].Text := '';
+          ScreenSing.Text[TextP3R].Text     := '';
         end;
       end;
     end; // case

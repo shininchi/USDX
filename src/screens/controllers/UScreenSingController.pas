@@ -1490,7 +1490,7 @@ begin
   V5DuetSixP := false;
   V6DuetSixP := false;
 
-  case PlayersPlay of
+  case PlayersLayout of
     1:
     begin
       V1     := true;
@@ -1566,7 +1566,7 @@ begin
           V3DuetSixP := true;
           V4DuetSixP := true;
           V5DuetSixP := true;
-          V6DuetSixP := true;
+          V6DuetSixP := (PlayersPlay = 6);
         end
         else
         begin
@@ -1575,7 +1575,7 @@ begin
           V3SixP := true;
           V4SixP := true;
           V5SixP := true;
-          V6SixP := true;
+          V6SixP := (PlayersPlay = 6);
         end;
       end;
     end;

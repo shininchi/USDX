@@ -40,6 +40,14 @@ uses
   UGraphicClasses,
   UIni;
 
+type
+  // the part of a note's height the notes of a player take
+  TNoteHalf = (nhWhole, nhUpper, nhLower);
+
+// six players on one screen sing on three lines, two on each one
+// (1 and 4, 2 and 5, 3 and 6), instead of on a panel each
+function SharedNoteLines: boolean;
+
 procedure SingDraw;
 procedure SingDrawLines;
 procedure SingDrawBackground;
@@ -48,7 +56,7 @@ procedure SingDrawOscilloscope(Position: TThemePosition; NrSound: integer);
 procedure SingDrawNoteLines(Left, Top, Right: real; LineSpacing: integer = 15; LineThickness: single = 1);
 procedure SingDrawLyricHelper(CP: integer; Left, LyricsMid: real);
 procedure SingDrawLine(Left, Top, Right: real; Track, PlayerIndex: integer; LineSpacing: integer = 15);
-procedure SingDrawPlayerLine(Left, Top, W: real; Track, PlayerIndex: integer; LineSpacing: integer = 15);
+procedure SingDrawPlayerLine(Left, Top, W: real; Track, PlayerIndex: integer; LineSpacing: integer = 15; Half: TNoteHalf = nhWhole);
 procedure SingDrawPlayerBGLine(Left, Top, Right: real; Track, PlayerIndex: integer; LineSpacing: integer = 15);
 
 //Draw Editor NoteLines
@@ -444,7 +452,7 @@ begin;
     end;
   end;
 
-  if PlayersPlay = 6 then
+  if PlayersLayout = 6 then
   begin
     if (Screens = 2) then
     begin
@@ -460,7 +468,8 @@ begin;
         begin
           SingDrawOscilloscope(Theme.Sing.Duet3PP1.Oscilloscope, 3);
           SingDrawOscilloscope(Theme.Sing.Duet3PP2.Oscilloscope, 4);
-          SingDrawOscilloscope(Theme.Sing.Duet3PP3.Oscilloscope, 5);
+          if (PlayersPlay = 6) then
+            SingDrawOscilloscope(Theme.Sing.Duet3PP3.Oscilloscope, 5);
         end;
       end
       else
@@ -476,7 +485,8 @@ begin;
         begin
           SingDrawOscilloscope(Theme.Sing.Solo3PP1.Oscilloscope, 3);
           SingDrawOscilloscope(Theme.Sing.Solo3PP2.Oscilloscope, 4);
-          SingDrawOscilloscope(Theme.Sing.Solo3PP3.Oscilloscope, 5);
+          if (PlayersPlay = 6) then
+            SingDrawOscilloscope(Theme.Sing.Solo3PP3.Oscilloscope, 5);
         end;
       end;
     end
@@ -489,7 +499,8 @@ begin;
         SingDrawOscilloscope(Theme.Sing.Duet6PP3.Oscilloscope, 2);
         SingDrawOscilloscope(Theme.Sing.Duet6PP4.Oscilloscope, 3);
         SingDrawOscilloscope(Theme.Sing.Duet6PP5.Oscilloscope, 4);
-        SingDrawOscilloscope(Theme.Sing.Duet6PP6.Oscilloscope, 5);
+        if (PlayersPlay = 6) then
+          SingDrawOscilloscope(Theme.Sing.Duet6PP6.Oscilloscope, 5);
       end
       else
       begin
@@ -498,7 +509,8 @@ begin;
         SingDrawOscilloscope(Theme.Sing.Solo6PP3.Oscilloscope, 2);
         SingDrawOscilloscope(Theme.Sing.Solo6PP4.Oscilloscope, 3);
         SingDrawOscilloscope(Theme.Sing.Solo6PP5.Oscilloscope, 4);
-        SingDrawOscilloscope(Theme.Sing.Solo6PP6.Oscilloscope, 5);
+        if (PlayersPlay = 6) then
+          SingDrawOscilloscope(Theme.Sing.Solo6PP6.Oscilloscope, 5);
       end;
     end;
   end;
@@ -802,7 +814,7 @@ begin
 end;
 
 // draw sung notes
-procedure SingDrawPlayerLine(Left, Top, W: real; Track, PlayerIndex: integer; LineSpacing: integer);
+procedure SingDrawPlayerLine(Left, Top, W: real; Track, PlayerIndex: integer; LineSpacing: integer; Half: TNoteHalf);
 var
   TempR:      real;
   Rec:        TRecR;
@@ -842,6 +854,12 @@ begin
 
           Rec.Top    := Top - (Tone-CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].BaseNote)*LineSpacing/2 - NotesH2;
           Rec.Bottom := Rec.Top + 2 * NotesH2;
+
+          // two players on this line: each one takes half of the note
+          case Half of
+            nhUpper: Rec.Bottom := Rec.Top + NotesH2;
+            nhLower: Rec.Top := Rec.Top + NotesH2;
+          end;
 
           // draw the left part
           If (NoteType = ntRap) or (NoteType = ntRapGolden) then
@@ -1149,12 +1167,12 @@ begin
           Col := GetLyricBarColor(Ini.SingColor[CP])
         else
         begin
-          if (PlayersPlay = 3) or (PlayersPlay = 6) then
+          if (PlayersPlay = 3) or (PlayersLayout = 6) then
           begin
             //if (PlayersPlay = 3) then
               Col := GetLyricBarColor(Ini.SingColor[CP]);
 
-            //if (PlayersPlay = 6) then
+            //if (PlayersLayout = 6) then
             //  Col := GetLyricBarColor(CP + 1);
           end
           else
@@ -1289,6 +1307,19 @@ begin
   end;
 end;
 
+function SharedNoteLines: boolean;
+var
+  I: integer;
+begin
+  Result := (Ini.SixPlayerView = 1) and (PlayersLayout = 6) and (Screens = 1) and
+            (Length(Player) >= PlayersPlay) and (not CurrentSong.isDuet);
+  // other modes use the same difficulty for everyone
+  if Result and ((ScreenSong.Mode = smNormal) or (ScreenSong.Mode = smMedley)) then
+    for I := 0 to PlayersPlay - 4 do
+      if Player[I].Level <> Player[I + 3].Level then
+        Result := false;
+end;
+
 procedure SingDrawLines;
 var
   NR: TRecR;         // lyrics area bounds (NR = NoteRec?)
@@ -1354,10 +1385,10 @@ begin
     end;
   end;
 
-  if (PlayersPlay = 6) and (Ini.NoteLines = 1) then begin
+  if (PlayersLayout = 6) and (Ini.NoteLines = 1) then begin
     if (ScreenSing.settings.NotesVisible[0]) then
     begin
-      if (Screens = 2) then
+      if (Screens = 2) or SharedNoteLines then
         SingDrawNoteLines(Nr.Left, 120, Nr.Right, 12)
       else
       begin
@@ -1368,7 +1399,7 @@ begin
 
     if (ScreenSing.settings.NotesVisible[1]) then
     begin
-      if (Screens = 2) then
+      if (Screens = 2) or SharedNoteLines then
         SingDrawNoteLines(Nr.Left, 245, Nr.Right, 12)
       else
       begin
@@ -1379,12 +1410,13 @@ begin
 
     if (ScreenSing.settings.NotesVisible[2]) then
     begin
-      if (Screens = 2) then
+      if (Screens = 2) or SharedNoteLines then
         SingDrawNoteLines(Nr.Left, 370, Nr.Right, 12)
       else
       begin
         SingDrawNoteLines(Nr.Left, 370, Nr.Right/2 - 5, 12);
-        SingDrawNoteLines(Nr.Right/2 - 20 + Nr.Left, 370, Nr.Right, 12);
+        if (PlayersPlay = 6) then
+          SingDrawNoteLines(Nr.Right/2 - 20 + Nr.Left, 370, Nr.Right, 12);
       end;
     end;
   end;
@@ -1399,6 +1431,7 @@ var
   I: integer;
   Difficulty: integer;
   TrackP1, TrackP2, TrackP3, TrackP4, TrackP5, TrackP6: integer;
+  RowTop: real;
 const
   LineSpacingOneRow = 15;
   LineSpacingTwoRows = 15;
@@ -1514,10 +1547,12 @@ begin
       end;
     end;
 
-    if PlayersPlay = 6 then
+    if PlayersLayout = 6 then
     begin
       NotesW[I - 1] := NotesW[I - 1] * 0.8;
-      NotesH[I - 1] := NotesH[I - 1] * 0.8;
+      // a note shared by two players needs its whole height
+      if not SharedNoteLines then
+        NotesH[I - 1] := NotesH[I - 1] * 0.8;
     end;
 
   end;
@@ -1611,7 +1646,7 @@ begin
     end;
   end;
 
-  if (PlayersPlay = 6) then
+  if (PlayersLayout = 6) then
   begin
     if (Screens = 2) then
     begin
@@ -1642,9 +1677,34 @@ begin
         SingDrawLine(NR.Left + 20, TopThreeRows2, NR.Right - 20, TrackP5, 4, LineSpacingThreeRows);
         SingDrawPlayerLine(NR.Left + 20, TopThreeRows2, NR.Width - 40, TrackP5, 4, LineSpacingThreeRows);
 
-        SingDrawPlayerBGLine(NR.Left + 20, TopThreeRows3, NR.Right - 20, TrackP6, 5, LineSpacingThreeRows);
-        SingDrawLine(NR.Left + 20, TopThreeRows3, NR.Right - 20, TrackP6, 5, LineSpacingThreeRows);
-        SingDrawPlayerLine(NR.Left + 20, TopThreeRows3, NR.Width - 40, TrackP6, 5, LineSpacingThreeRows);
+        if (PlayersPlay = 6) then
+        begin
+          SingDrawPlayerBGLine(NR.Left + 20, TopThreeRows3, NR.Right - 20, TrackP6, 5, LineSpacingThreeRows);
+          SingDrawLine(NR.Left + 20, TopThreeRows3, NR.Right - 20, TrackP6, 5, LineSpacingThreeRows);
+          SingDrawPlayerLine(NR.Left + 20, TopThreeRows3, NR.Width - 40, TrackP6, 5, LineSpacingThreeRows);
+        end;
+      end;
+    end
+    else if SharedNoteLines then
+    begin
+      // SINGLESCREEN, two players on each line
+      for I := 0 to 2 do
+      begin
+        case I of
+          0: RowTop := TopThreeRows1;
+          1: RowTop := TopThreeRows2;
+          else RowTop := TopThreeRows3;
+        end;
+        SingDrawPlayerBGLine(NR.Left + 20, RowTop, NR.Right - 20, TrackP1, I, LineSpacingThreeRows);
+        SingDrawLine(NR.Left + 20, RowTop, NR.Right - 20, TrackP1, I, LineSpacingThreeRows);
+        if (I + 3 < PlayersPlay) then
+        begin
+          SingDrawPlayerLine(NR.Left + 20, RowTop, NR.Width - 40, TrackP1, I, LineSpacingThreeRows, nhUpper);
+          SingDrawPlayerLine(NR.Left + 20, RowTop, NR.Width - 40, TrackP1, I + 3, LineSpacingThreeRows, nhLower);
+        end
+        else
+          // five players: the third one has the line alone
+          SingDrawPlayerLine(NR.Left + 20, RowTop, NR.Width - 40, TrackP1, I, LineSpacingThreeRows);
       end;
     end
     else
@@ -1670,9 +1730,12 @@ begin
       SingDrawLine(NR.Right/2 - 20 + NR.Left + 20, TopThreeRows2, NR.Right - 20, TrackP5, 4, LineSpacingThreeRows);
       SingDrawPlayerLine(NR.Width/2 - 10 + NR.Left + 20, TopThreeRows2, NR.Width/2 - 30, TrackP5, 4, LineSpacingThreeRows);
 
-      SingDrawPlayerBGLine(NR.Right/2 - 20 + NR.Left + 20, TopThreeRows3, NR.Right - 20, TrackP6, 5, LineSpacingThreeRows);
-      SingDrawLine(NR.Right/2 - 20 + NR.Left + 20, TopThreeRows3, NR.Right - 20, TrackP6, 5, LineSpacingThreeRows);
-      SingDrawPlayerLine(NR.Width/2 - 10 + NR.Left + 20, TopThreeRows3, NR.Width/2 - 30, TrackP6, 5, LineSpacingThreeRows);
+      if (PlayersPlay = 6) then
+      begin
+        SingDrawPlayerBGLine(NR.Right/2 - 20 + NR.Left + 20, TopThreeRows3, NR.Right - 20, TrackP6, 5, LineSpacingThreeRows);
+        SingDrawLine(NR.Right/2 - 20 + NR.Left + 20, TopThreeRows3, NR.Right - 20, TrackP6, 5, LineSpacingThreeRows);
+        SingDrawPlayerLine(NR.Width/2 - 10 + NR.Left + 20, TopThreeRows3, NR.Width/2 - 30, TrackP6, 5, LineSpacingThreeRows);
+      end;
     end;
   end;
 end;

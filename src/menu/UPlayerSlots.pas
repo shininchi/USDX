@@ -154,10 +154,7 @@ end;
 // before the song selection was shown
 function ConfiguredPlayers: integer;
 begin
-  if Ini.Players <= 3 then
-    Result := Ini.Players + 1
-  else
-    Result := 6;
+  Result := IPlayersVals[Ini.Players];
 end;
 
 procedure PlayerSlotsSongFinished;
@@ -307,10 +304,7 @@ begin
   if Songs.SongList.Count = 0 then
     Exit;
   Party.bPartyGame := false;
-  if Ini.Players <= 3 then
-    PlayersPlay := Ini.Players + 1
-  else
-    PlayersPlay := 6;
+  PlayersPlay := IPlayersVals[Ini.Players];
   if Ini.OnSongClick = sSelectPlayer then
     Display.FadeTo(@ScreenSong)
   else

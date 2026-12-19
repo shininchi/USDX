@@ -87,14 +87,13 @@ const
   //  8 and 12 players have never worked at any point in history
   //  it all needs refactoring at some point anyway because:
   //  * a lot of code works with the _index_ of IPlayers (instead of just the number of actual players)
-  //  * it should be possible to play with 5 players [without duplicating a lot of code]
   //  * there might be a valid usecase for 0 players
   IMaxPlayerCount = 12;
   // Switch colors for players 2 and 4, since player 2 line color is used
   // for the second part in duet, and yellow (4) looks better than red (2)
   DefaultPlayerColors: array[0..IMaxPlayerCount-1] of integer = (1, 4, 3, 2, 5, 6, 7, 8, 9, 10, 11, 12);
-  IPlayers:     array[0..4] of UTF8String = ('1', '2', '3', '4', '6');
-  IPlayersVals: array[0..4] of integer    = ( 1 ,  2 ,  3 ,  4 ,  6 );
+  IPlayers:     array[0..5] of UTF8String = ('1', '2', '3', '4', '5', '6');
+  IPlayersVals: array[0..5] of integer    = ( 1 ,  2 ,  3 ,  4 ,  5 ,  6 );
 
 type
 
@@ -169,6 +168,7 @@ type
       FullScreen:     integer;
       TextureSize:    integer;
       Oscilloscope:   integer;
+      SixPlayerView:  integer; // five or six players on one screen: a panel each or three shared lines
       // not used
       //Spectrum:       integer;
       //Spectrograph:   integer;
@@ -380,6 +380,8 @@ const
   // SingBar Mod
   IOscilloscope:     array[0..1] of UTF8String  = ('Off', 'On');
 
+  ISixPlayerView:    array[0..1] of UTF8String  = ('Panels', 'SharedLines');
+
   ISpectrum:         array[0..1] of UTF8String  = ('Off', 'On');
   ISpectrograph:     array[0..1] of UTF8String  = ('Off', 'On');
   IMovieSize:        array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
@@ -505,6 +507,8 @@ var
 
   // SingBar Mod
   IOscilloscopeTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
+
+  ISixPlayerViewTranslated:    array[0..1] of UTF8String  = ('Panels', 'SharedLines');
 
   ISpectrumTranslated:         array[0..1] of UTF8String  = ('Off', 'On');
   ISpectrographTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
@@ -725,6 +729,9 @@ begin
 
   IOscilloscopeTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IOscilloscopeTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
+
+  ISixPlayerViewTranslated[0]         := ULanguage.Language.Translate('OPTION_VALUE_SIX_PANELS');
+  ISixPlayerViewTranslated[1]         := ULanguage.Language.Translate('OPTION_VALUE_SHARED_LINES');
 
   ISpectrumTranslated[0]              := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   ISpectrumTranslated[1]              := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -1608,6 +1615,9 @@ begin
   // Oscilloscope
   Oscilloscope := ReadArrayIndex(IOscilloscope, IniFile, 'Graphics', 'Oscilloscope', 1);
 
+  // SixPlayerView
+  SixPlayerView := ReadArrayIndex(ISixPlayerView, IniFile, 'Graphics', 'SixPlayerView', 0);
+
   // Spectrum
   //Spectrum := ReadArrayIndex(ISpectrum, IniFile, 'Graphics', 'Spectrum', IGNORE_INDEX, 'Off');
 
@@ -1936,6 +1946,9 @@ begin
 
     // Oscilloscope
     IniFile.WriteString('Graphics', 'Oscilloscope', IOscilloscope[Oscilloscope]);
+
+    // SixPlayerView
+    IniFile.WriteString('Graphics', 'SixPlayerView', ISixPlayerView[SixPlayerView]);
 
     // Spectrum
     //IniFile.WriteString('Graphics', 'Spectrum', ISpectrum[Spectrum]);

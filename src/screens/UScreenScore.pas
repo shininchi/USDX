@@ -201,6 +201,7 @@ type
       procedure DrawRating(PlayerNumber: integer; Rating: integer);
 
       { for player static texture swapping }
+      procedure ShowColumn(P: integer; Show: boolean);
       procedure LoadSwapTextures;
       procedure SwapToScreen(Screen: integer);
     public
@@ -489,7 +490,7 @@ begin
   case PlayersPlay of
     1 : button_s := ButtonSend[1];
     2, 4: button_s := ButtonSend[2];
-    3, 6: button_s := ButtonSend[3];
+    3, 5, 6: button_s := ButtonSend[3];
   else
     button_s := ButtonSend[3];
   end;
@@ -551,6 +552,34 @@ begin
   end;
 
   ResetScores;
+end;
+
+// shows or hides everything of one place, except for the bar, drawn on our own
+procedure TScreenScore.ShowColumn(P: integer; Show: boolean);
+var
+  I: integer;
+begin
+  Text[TextName[P]].Visible               := Show;
+  Text[TextScore[P]].Visible              := Show;
+
+  Text[TextNotes[P]].Visible              := Show;
+  Text[TextNotesScore[P]].Visible         := Show;
+  Text[TextLineBonus[P]].Visible          := Show;
+  Text[TextLineBonusScore[P]].Visible     := Show;
+  Text[TextGoldenNotes[P]].Visible        := Show;
+  Text[TextGoldenNotesScore[P]].Visible   := Show;
+  Text[TextTotal[P]].Visible              := Show;
+  Text[TextTotalScore[P]].Visible         := Show;
+
+  for I := 0 to high(PlayerStatic[P]) do
+    Statics[PlayerStatic[P, I]].Visible    := Show;
+
+  for I := 0 to high(PlayerTexts[P]) do
+    Text[PlayerTexts[P, I]].Visible       := Show;
+
+  Statics[StaticBoxLightest[P]].Visible    := Show;
+  Statics[StaticBoxLight[P]].Visible       := Show;
+  Statics[StaticBoxDark[P]].Visible        := Show;
 end;
 
 //TODO: adapt for players 7 to 12
@@ -711,7 +740,7 @@ begin
   case PlayersPlay of
     1:    Max := 1;
     2, 4: Max := 2;
-    3, 6: Max := 3;
+    3, 5, 6: Max := 3;
     8:    Max := 4;
     12:   Max := 6;
   else
@@ -722,6 +751,10 @@ begin
     textures of screen 1 }
   if (PlayersPlay <= 3) and (Screen = 2) then
     Screen := 1;
+
+  // five players: nobody in the last place of the second screen
+  if (Screens = 2) and (PlayersPlay = 5) then
+    ShowColumn(6, Screen = 1);
 
   { set correct box textures }
   if (Screens = 2) then
@@ -804,13 +837,15 @@ begin
         Text[TextTotalScore[I + 1 + Max]].ColG := Col.G;
         Text[TextTotalScore[I + 1 + Max]].ColB := Col.B;
       end;
-      if((PlayersPlay > Max) and (Screen = 2)) then
+      if (PlayersLayout-Max+I+1 > PlayersPlay) then
+        // five players: nobody in the last place
+      else if((PlayersPlay > Max) and (Screen = 2)) then
       begin
-        Statics[AvatarStaticRef[PlayersPlay-Max+I+1]].Visible:=true;
+        Statics[AvatarStaticRef[PlayersLayout-Max+I+1]].Visible:=true;
       end
       else if((PlayersPlay > Max) and (Screen = 1)) then
       begin
-        Statics[AvatarStaticRef[PlayersPlay-Max+I+1]].Visible:=false;
+        Statics[AvatarStaticRef[PlayersLayout-Max+I+1]].Visible:=false;
       end;
     end;
 
@@ -919,7 +954,7 @@ begin
 
   //TODO: adapt for players 7 to 12
   // avatars
-  case PlayersPlay of
+  case PlayersLayout of
     1: ArrayStartModifier := 0;
     2: ArrayStartModifier := 1;
     3: ArrayStartModifier := 3;
@@ -941,17 +976,17 @@ begin
 
   for I := 1 to PlayersPlay do
   begin
-    if((Screens = 2) and (PlayersPlay > 3) and (I > Trunc(PlayersPlay/2))) then
+    if((Screens = 2) and (PlayersPlay > 3) and (I > Trunc(PlayersLayout/2))) then
     begin
-      AvatarStatic[I + ArrayStartModifier] := AddStatic(Theme.Score.AvatarStatic[I-Trunc(PlayersPlay/2) + ArrayStartModifier]);
+      AvatarStatic[I + ArrayStartModifier] := AddStatic(Theme.Score.AvatarStatic[I-Trunc(PlayersLayout/2) + ArrayStartModifier]);
       Statics[AvatarStatic[I + ArrayStartModifier]].Texture.Free;
       Statics[AvatarStatic[I + ArrayStartModifier]].Texture := AvatarPlayerTextures[I].Clone();
-      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.X := Theme.Score.AvatarStatic[I-Trunc(PlayersPlay/2) + ArrayStartModifier].X;
-      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.Y := Theme.Score.AvatarStatic[I-Trunc(PlayersPlay/2) + ArrayStartModifier].Y;
-      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.H := Theme.Score.AvatarStatic[I-Trunc(PlayersPlay/2) + ArrayStartModifier].H;
-      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.W := Theme.Score.AvatarStatic[I-Trunc(PlayersPlay/2) + ArrayStartModifier].W;
-      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.Z := Theme.Score.AvatarStatic[I-Trunc(PlayersPlay/2) + ArrayStartModifier].Z;
-      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.Alpha := Theme.Score.AvatarStatic[I-Trunc(PlayersPlay/2) + ArrayStartModifier].Alpha;
+      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.X := Theme.Score.AvatarStatic[I-Trunc(PlayersLayout/2) + ArrayStartModifier].X;
+      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.Y := Theme.Score.AvatarStatic[I-Trunc(PlayersLayout/2) + ArrayStartModifier].Y;
+      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.H := Theme.Score.AvatarStatic[I-Trunc(PlayersLayout/2) + ArrayStartModifier].H;
+      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.W := Theme.Score.AvatarStatic[I-Trunc(PlayersLayout/2) + ArrayStartModifier].W;
+      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.Z := Theme.Score.AvatarStatic[I-Trunc(PlayersLayout/2) + ArrayStartModifier].Z;
+      Statics[AvatarStatic[I + ArrayStartModifier]].Texture.Alpha := Theme.Score.AvatarStatic[I-Trunc(PlayersLayout/2) + ArrayStartModifier].Alpha;
     end
     else
     begin
@@ -1039,7 +1074,7 @@ begin
   case PlayersPlay of
     1:    ArrayStartModifier := 1;
     2, 4: ArrayStartModifier := 2;
-    3, 6: ArrayStartModifier := 4;
+    3, 5, 6: ArrayStartModifier := 4;
   else
     ArrayStartModifier := 0; //this should never happen
   end;
@@ -1047,7 +1082,7 @@ begin
   if (PlayersPlay <= 3) or ((PlayersPlay > 3) and (Screens = 1)) then
     PlayersPerScreen := PlayersPlay
   else
-    PlayersPerScreen := PlayersPlay div 2;
+    PlayersPerScreen := PlayersLayout div 2;
 
   SetLength(PlayerPositionMap, PlayersPlay);
 
@@ -1183,7 +1218,7 @@ begin
 
   //TODO: adapt for players 7 to 12
   // set visibility
-  case PlayersPlay of
+  case PlayersLayout of
     1:  begin
           V[1] := true;
           V[2] := false;
@@ -1213,7 +1248,7 @@ begin
           end;
         end;
     3, 6:  begin
-          if (PlayersPlay = 3) or ((PlayersPlay = 6) and (Screens = 2)) then
+          if (PlayersPlay = 3) or ((PlayersLayout = 6) and (Screens = 2)) then
           begin
             V[1] := false;
             V[2] := false;
@@ -1229,34 +1264,14 @@ begin
             V[3] := true;
             V[4] := true;
             V[5] := true;
-            V[6] := true;
+            V[6] := (PlayersPlay = 6);
           end;
         end;
   end;
 
   for P := 1 to UIni.IMaxPlayerCount do
   begin
-    Text[TextName[P]].Visible               := V[P];
-    Text[TextScore[P]].Visible              := V[P];
-
-    Text[TextNotes[P]].Visible              := V[P];
-    Text[TextNotesScore[P]].Visible         := V[P];
-    Text[TextLineBonus[P]].Visible          := V[P];
-    Text[TextLineBonusScore[P]].Visible     := V[P];
-    Text[TextGoldenNotes[P]].Visible        := V[P];
-    Text[TextGoldenNotesScore[P]].Visible   := V[P];
-    Text[TextTotal[P]].Visible              := V[P];
-    Text[TextTotalScore[P]].Visible         := V[P];
-
-    for I := 0 to high(PlayerStatic[P]) do
-      Statics[PlayerStatic[P, I]].Visible    := V[P];
-
-    for I := 0 to high(PlayerTexts[P]) do
-      Text[PlayerTexts[P, I]].Visible       := V[P];
-
-    Statics[StaticBoxLightest[P]].Visible    := V[P];
-    Statics[StaticBoxLight[P]].Visible       := V[P];
-    Statics[StaticBoxDark[P]].Visible        := V[P];
+    ShowColumn(P, V[P]);
 
     // we draw that on our own
     Statics[StaticBackLevel[P]].Visible      := false;
@@ -1283,7 +1298,7 @@ begin
              Button[1].Visible := true;
              Button[1].Selectable := true;
            end;
-      3,6: begin
+      3,5,6: begin
              Button[2].Visible := true;
              Button[2].Selectable := true;
            end;
