@@ -1104,6 +1104,8 @@ def trim_line_edges(aligned, levels, audio=None):
 SECOND_MODEL = "small"      # Whisper's, half a minute a song; its word times are good enough
 SECOND_BEFORE_SECONDS = 0.8 # a line is listened to from this before it...
 SECOND_AFTER_SECONDS = 0.3  # ...to this after the next one starts...
+SECOND_PAST_SECONDS = 3.0   # ...and at most this after where it was aligned to end: past a long pause,
+                            # Whisper puts its words on the next line's voice (Instrucciones, 11 s late)
 SECOND_CUT_SECONDS = 0.4    # its second word this close to where that begins: the line was sung before it
 SECOND_TOGETHER = 1         # more words than this on the same instant as the one before: not found
 SECOND_LONGEST_SECONDS = 15 # ...or at most this long
@@ -1258,6 +1260,7 @@ def second_opinion(aligned, hear, align):
         end = starts[n] + SECOND_LONGEST_SECONDS
         if n + 1 < len(lines):
             end = min(end, starts[n + 1] + SECOND_AFTER_SECONDS)
+        end = min(end, words[-1]["end"] + SECOND_PAST_SECONDS)
         begin = starts[n] - SECOND_BEFORE_SECONDS
         heard = hear([w["word"] for w in words], begin, end)
         if not heard or heard[1][0] < begin + SECOND_CUT_SECONDS or \
