@@ -1,6 +1,7 @@
 """Adds a video to a song: found on YouTube by the song's name, from a
 link, or from a file, made into one the game plays smoothly and put in the
 song's folder, with the #VIDEOGAP that puts its music where the song's is.
+A long start or end of the video without the song is cut off.
 A video that is only a picture with the lyrics on it becomes the song's
 background picture instead, without the lyrics; --source still does that
 with the video the song has.
@@ -34,6 +35,8 @@ SYNC_RATE = 100         # loudness changes per second compared to find the video
 MAX_GAP_SECONDS = 120   # the music of a video starts at most this far from the song's
 SURE_MATCH = 0.3        # the same recording matches about 1, another song about 0.05
 SURE_MARGIN = 1.15      # ...and this much better than at any other moment
+CUT_SECONDS = 10        # a start or end without the song longer than this is cut off the video
+CUT_MARGIN = 1          # ...leaving this much, to adjust the gap by hand
 SMOOTH_CODECS = ("vp9", "vp8")  # played without stutter; others are converted
 STILL_SAMPLES = 15      # frames compared to tell a picture from a filmed video
 STILL_CHANGE = 0.015    # a picture with lyrics changes ~0.3% of its pixels, a filmed video over 50%, a very dark one ~5%
@@ -180,6 +183,7 @@ def video_gap(song_audio, video, ffmpeg_dir):
     if a is None or b is None:
         return 0.0, False
     hop = 11025 // SYNC_RATE
+    rate = 11025 / hop  # not quite SYNC_RATE: 0.2 s off in a gap of 80
     ea = librosa.onset.onset_strength(y=a, sr=11025, hop_length=hop)
     eb = librosa.onset.onset_strength(y=b, sr=11025, hop_length=hop)
     ea = (ea - ea.mean()) / (ea.std() or 1)
@@ -189,41 +193,80 @@ def video_gap(song_audio, video, ffmpeg_dir):
     corr = np.fft.irfft(np.fft.rfft(eb, n) * np.conj(np.fft.rfft(ea, n)), n) / min(len(ea), len(eb))
     # corr[k]: video k frames later than the song; negative lags wrap around
     lags = np.concatenate([np.arange(0, n // 2), np.arange(-n // 2, 0)])
-    near = np.abs(lags) <= MAX_GAP_SECONDS * SYNC_RATE
+    near = np.abs(lags) <= MAX_GAP_SECONDS * rate
     corr, lags = corr[near], lags[near]
     best = int(np.argmax(corr))
     # music repeats itself: another lag (a chorus later) must match clearly worse
     elsewhere = corr[np.abs(lags - lags[best]) > SYNC_RATE // 2]
     sure = corr[best] >= SURE_MATCH and corr[best] >= SURE_MARGIN * (elsewhere.max() if len(elsewhere) else 0)
-    return round(lags[best] / SYNC_RATE, 2), bool(sure)
+    return round(lags[best] / rate, 2), bool(sure)
 
 
-def make_playable(video, target_base, ffmpeg_dir):
-    """The video, without its sound, as a file the game plays smoothly:
-    VP9 kept as it is, anything else converted to VP9 (AV1 stutters, and
-    H.264 judders in .mp4). If that fails, the file as it was, sound and
-    all (the game does not play a video's sound). Returns its path."""
+def keyframe_before(video, seconds, ffmpeg_dir):
+    """The time of the last keyframe up to seconds: a video that is not
+    converted can only be cut there. 0 if it is not known."""
+    try:
+        out = subprocess.run([tool(ffmpeg_dir, "ffprobe"), "-v", "error", "-select_streams", "v:0",
+                              "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0",
+                              "-read_intervals", "%%%.3f" % (seconds + 1), video],
+                             capture_output=True, text=True, timeout=120).stdout
+    except (OSError, subprocess.SubprocessError):
+        return 0.0
+    best = 0.0
+    for line in out.splitlines():
+        at, _, flags = line.partition(",")
+        try:
+            if flags.startswith("K") and best < float(at) <= seconds:
+                best = float(at)
+        except ValueError:
+            pass
+    return best
+
+
+def needed_part(gap, song_seconds, video_seconds):
+    """(start, end) of the part of the video to keep, in seconds: without
+    the long start or end the song does not play in. end None: up to its
+    end."""
+    start = gap - CUT_MARGIN if gap > CUT_SECONDS else 0.0
+    end = None
+    if song_seconds and video_seconds and video_seconds - (gap + song_seconds) > CUT_SECONDS:
+        end = gap + song_seconds + CUT_MARGIN
+    return start, end
+
+
+def make_playable(video, target_base, ffmpeg_dir, start=0.0, end=None):
+    """The video from start to end, without its sound, as a file the game
+    plays smoothly: VP9 kept as it is, anything else converted to VP9 (AV1
+    stutters, and H.264 judders in .mp4). If that fails, the whole file as
+    it was, sound and all (the game does not play a video's sound).
+    Returns its path and the seconds cut off its start."""
     codec = video_codec(video, ffmpeg_dir)
+    if start > 0 and codec in SMOOTH_CODECS:
+        start = keyframe_before(video, start, ffmpeg_dir)
+    # a little after the keyframe, for rounding not to pick the one before
+    seek = ["-ss", "%.3f" % (start + (0.005 if codec in SMOOTH_CODECS else 0))] if start > 0 else []
+    length = ["-t", "%.3f" % (end - start)] if end is not None else []
     ffmpeg = tool(ffmpeg_dir, "ffmpeg")
     out = target_base + ".webm"
     if codec in SMOOTH_CODECS:
-        cmd = [ffmpeg, "-v", "error", "-y", "-i", video, "-map", "0:v:0", "-an", "-c:v", "copy", out]
+        cmd = [ffmpeg, "-v", "error", "-y", *seek, "-i", video, *length, "-map", "0:v:0", "-an", "-c:v", "copy",
+               "-avoid_negative_ts", "make_zero", out]
     else:
         say("@@STAGE convert")
-        cmd = [ffmpeg, "-v", "error", "-y", "-i", video, "-map", "0:v:0", "-an",
+        cmd = [ffmpeg, "-v", "error", "-y", *seek, "-i", video, *length, "-map", "0:v:0", "-an",
                "-vf", "scale=-2:'min(1080,ih)'", "-c:v", "libvpx-vp9", "-deadline", "realtime",
                "-cpu-used", "8", "-row-mt", "1", "-crf", "32", "-b:v", "0", out]
     try:
         subprocess.run(cmd, check=True, capture_output=True, timeout=3600)
         if os.path.getsize(out) > 0:
-            return out
+            return out, start
     except (OSError, subprocess.SubprocessError) as e:
         print("Not converted (%s): copying the video as it is" % e, flush=True)
     if os.path.exists(out):
         os.remove(out)
     copy = target_base + os.path.splitext(video)[1].lower()
     shutil.copyfile(video, copy)
-    return copy
+    return copy, 0.0
 
 
 def set_video_tags(txt, video_name, gap, still=False):
@@ -305,7 +348,11 @@ def main():
         for ext in (".webm", ".mkv", ".mp4", ".mov", ".avi"):  # an earlier video of this song
             if os.path.exists(base + ext) and os.path.abspath(base + ext) != os.path.abspath(video):
                 os.remove(base + ext)
-        result = make_playable(video, base, args.ffmpeg)
+        # an unsure gap may be wrong: nothing is cut then
+        start, end = needed_part(gap, media_seconds(audio, args.ffmpeg),
+                                 media_seconds(video, args.ffmpeg)) if sure else (0.0, None)
+        result, cut = make_playable(video, base, args.ffmpeg, start, end)
+        gap = round(gap - cut, 2)
         name = os.path.basename(result)
         if args.write:
             set_video_tags(args.txt, name, gap)
