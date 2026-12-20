@@ -55,7 +55,8 @@ interface
 {$I switches.inc}
 
 type
-  TVoiceResult = (vrNone, vrHello, vrGoodbye, vrNotUnderstood, vrNotHeard);
+  TVoiceResult = (vrNone, vrHello, vrGoodbye, vrNotUnderstood, vrNotHeard,
+    vrLocked);  // the microphone of the named player is not for others
 
 var
   VoiceEnabled: boolean = false;
@@ -711,6 +712,8 @@ begin
     Result := TitleCase(Text);
 end;
 
+function LockedBy(Player: integer; const Name: UTF8String): UTF8String; forward;
+
 procedure Understand(const Heard, Hinted: UTF8String);
 var
   Plain, WithHint, Name, Candidate: UTF8String;
@@ -773,9 +776,34 @@ begin
     Exit;
   end;
 
+  Candidate := LockedBy(RecPlayer, Name);
+  if Candidate <> '' then
+  begin
+    Log.LogStatus(Format('Microphone %d is not changed to %s: %s keeps theirs', [RecPlayer + 1, Name, Candidate]), 'Voice');
+    Finish(vrLocked, Candidate);
+    Exit;
+  end;
+
   AssignMic(RecPlayer, Name);
   Log.LogStatus(Format('Microphone %d is now %s (%.2f)', [RecPlayer + 1, Name, Score]), 'Voice');
   Finish(vrHello, Name);
+end;
+
+// the player who keeps others from saying Name into this microphone: the one
+// who has it, or Name on another one; '' = nobody
+function LockedBy(Player: integer; const Name: UTF8String): UTF8String;
+var
+  I: integer;
+begin
+  Result := '';
+  if (SongRequests = nil) or SameText(Trim(Ini.Name[Player]), Trim(Name)) then
+    Exit;
+  if not IsDefaultName(Ini.Name[Player]) and SongRequests.MicLocked(Ini.Name[Player]) then
+    Exit(Trim(Ini.Name[Player]));
+  // only the microphones in use count
+  for I := 0 to IPlayersVals[Ini.Players] - 1 do
+    if (I <> Player) and SameText(Trim(Ini.Name[I]), Trim(Name)) and SongRequests.MicLocked(Name) then
+      Exit(Trim(Ini.Name[I]));
 end;
 
 procedure AssignMic(Player: integer; const Name: UTF8String);

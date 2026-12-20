@@ -740,6 +740,23 @@ async function chooseMic(n, close) {
   }
 }
 
+// the guest's own setting: nobody else can take their microphone
+async function setMicLock(input) {
+  const on = input.checked;
+  try {
+    await api('/api/mic_lock', { on: on ? 1 : 0 });
+    toast(t(on ? 'mic_lock_on' : 'mic_lock_off'), 'ok');
+    refreshMics();
+  } catch (error) {
+    input.checked = !on;
+    if (error.code === 'nick_required' && await askNick()) {
+      input.checked = on;
+      return setMicLock(input);
+    }
+    toast(errorText(error), 'error');
+  }
+}
+
 async function openMicPicker() {
   await refreshMics();
   const { mics, mine, changeable } = state.mics;
@@ -747,13 +764,18 @@ async function openMicPicker() {
   const list = el('div', { class: 'mic-list' }, mics.map(mic =>
     el('button', {
       class: `mic-option${mic.n === mine ? ' mine' : ''}`,
-      disabled: !changeable || mic.n === mine,
+      disabled: !changeable || mic.n === mine || mic.locked,
       onclick: () => chooseMic(mic.n, close),
-    }, micBox(mic, true), el('span', { class: 'mic-name', text: mic.name || t('mic_free') }))));
+    }, micBox(mic, true), el('span', { class: 'mic-name', text: (mic.locked ? '🔒 ' : '') + (mic.name || t('mic_free')) }))));
+  const lock = el('input', { type: 'checkbox', onchange: () => setMicLock(lock) });
+  lock.checked = !!state.mics.lock;
   close = openSheet(el('div', { class: 'form mic-picker' },
     el('h2', { text: t('mic_title') }),
     el('p', { text: mics.length ? (changeable ? t('mic_text') : t('mic_not_now')) : t('mic_none') }),
     list,
+    mics.length ? el('div', {},
+      el('label', { class: 'switch' }, lock, el('span', { text: t('mic_lock') })),
+      el('p', { class: 'mic-lock-note', text: t('mic_lock_text') })) : null,
     mine && changeable ? el('button', { class: 'btn-ghost', text: t('mic_leave'), onclick: () => chooseMic(0, close) }) : null));
 }
 

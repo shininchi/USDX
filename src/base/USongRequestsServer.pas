@@ -672,6 +672,8 @@ begin
         SendJSON(AResponse, 200, SongRequests.MicsJSON(UserId))
       else if (URLPath = '/api/mic') and (Method = 'POST') then
         SendResult(AResponse, SongRequests.RequestMic(UserId, BodyInt('n')))
+      else if (URLPath = '/api/mic_lock') and (Method = 'POST') then
+        SendResult(AResponse, SongRequests.SetMicLock(UserId, BodyInt('on') = 1))
 
       // admin API
       else if (URLPath = '/api/admin/login') and (Method = 'POST') then

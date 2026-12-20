@@ -153,6 +153,7 @@ type
     Blocked:       boolean;
     UserAgent:     UTF8String; // of the last request, to tell devices apart
     Model:         UTF8String; // device model reported by the browser, if any
+    MicLock:       boolean;    // nobody else can take or free their microphone
   end;
 
   // a microphone as the game shows it in the song selection
@@ -340,6 +341,12 @@ type
       // Player 1-based, 0 = give back the guest's microphone
       function RequestMic(const UserId: UTF8String; Player: integer): UTF8String;
       function AdminSetMic(Player: integer; const Name: UTF8String): UTF8String;
+      // the guest's setting to keep their microphone from the others: only
+      // they (here or saying goodbye into it) or the administrator free it
+      function SetMicLock(const UserId: UTF8String; Locked: boolean): UTF8String;
+      // the player with this name keeps their microphone to themselves;
+      // ExceptId: not for the guest who set it
+      function MicLocked(const Name: UTF8String; const ExceptId: UTF8String = ''): boolean;
 
       // ratings of the score screen (URatings): counted for this session, and
       // shown with the all-time counts in the guest's achievements
@@ -712,6 +719,54 @@ begin
   end;
 end;
 
+function TSongRequests.MicLocked(const Name: UTF8String; const ExceptId: UTF8String): boolean;
+var
+  I: integer;
+  User: TSRUser;
+begin
+  Result := false;
+  // without the web page nobody could change their setting
+  if (Trim(Name) = '') or not fConfig.Enabled then
+    Exit;
+  fLock.Enter;
+  try
+    for I := 0 to fUsers.Count - 1 do
+    begin
+      User := TSRUser(fUsers[I]);
+      if not User.MicLock or User.Blocked or not SameText(Trim(User.Nick), Trim(Name)) then
+        Continue;
+      if User.Id = ExceptId then
+        Exit(false);
+      Result := true;
+    end;
+  finally
+    fLock.Leave;
+  end;
+end;
+
+function TSongRequests.SetMicLock(const UserId: UTF8String; Locked: boolean): UTF8String;
+var
+  User: TSRUser;
+begin
+  fLock.Enter;
+  try
+    User := FindUser(UserId);
+    if (User = nil) or (Trim(User.Nick) = '') then
+      Exit('nick_required');
+    // somebody else with the same nickname has it
+    if Locked and MicLocked(User.Nick, UserId) then
+      Exit('mic_locked');
+    if User.MicLock <> Locked then
+    begin
+      User.MicLock := Locked;
+      MarkDirty;
+    end;
+    Result := '';
+  finally
+    fLock.Leave;
+  end;
+end;
+
 function TSongRequests.MicsJSON(const UserId: UTF8String): UTF8String;
 var
   Root: TJSONObject;
@@ -732,12 +787,14 @@ begin
       List := TJSONArray.Create;
       for I := 0 to High(fMics) do
       begin
-        List.Add(TJSONObject.Create(['n', I + 1, 'name', fMics[I].Name, 'color', fMics[I].Color]));
-        if (Nick <> '') and SameText(fMics[I].Name, Nick) then
+        List.Add(TJSONObject.Create(['n', I + 1, 'name', fMics[I].Name, 'color', fMics[I].Color,
+          'locked', MicLocked(fMics[I].Name)]));
+        if (Nick <> '') and SameText(fMics[I].Name, Nick) and not MicLocked(Nick, UserId) then
           Mine := I + 1;
       end;
       Root.Add('mics', List);
       Root.Add('mine', Mine);
+      Root.Add('lock', (User <> nil) and User.MicLock);
       if Nick <> '' then
         Root.Add('crown', StrToIntDef(fCrowns.Values[Nick], 0))
       else
@@ -766,6 +823,14 @@ begin
       Exit('mic_not_now');
     if (Player < 0) or (Player > Length(fMics)) then
       Exit('not_found');
+    // the microphone of somebody who keeps it, or another guest with the same
+    // nickname as one
+    if (Player > 0) and not SameText(fMics[Player - 1].Name, Trim(User.Nick)) and
+       MicLocked(fMics[Player - 1].Name) then
+      Exit('mic_locked');
+    for I := 0 to High(fMics) do
+      if SameText(fMics[I].Name, Trim(User.Nick)) and MicLocked(User.Nick, UserId) then
+        Exit('mic_locked');
     if Player = 0 then
     begin
       for I := 0 to High(fMics) do
@@ -1224,6 +1289,7 @@ begin
         User.Blocked := O.Get('blocked', false);
         User.UserAgent := O.Get('ua', '');
         User.Model := O.Get('model', '');
+        User.MicLock := O.Get('micLock', false);
         if User.Id <> '' then
           fUsers.Add(User)
         else
@@ -1442,6 +1508,7 @@ begin
       O.Add('blocked', User.Blocked);
       O.Add('ua', User.UserAgent);
       O.Add('model', User.Model);
+      O.Add('micLock', User.MicLock);
       Arr.Add(O);
     end;
     Root.Add('users', Arr);
@@ -2235,6 +2302,7 @@ var
   User:    TSRUser;
   Clean:   UTF8String;
   I:       integer;
+  Keeps:   boolean;
 begin
   // strip control characters and limit the length
   Clean := '';
@@ -2269,8 +2337,17 @@ begin
     else if User.Nick <> Clean then
     begin
       AddActivity('nick', Clean, User.Nick);
-      // the microphone the guest had keeps going with them
-      if Trim(User.Nick) <> '' then
+      // the microphone the guest had keeps going with them, but a new
+      // nickname takes nobody else's microphone
+      Keeps := (Trim(User.Nick) <> '') and not MicLocked(User.Nick, UserId);
+      if MicLocked(Clean, UserId) then
+      begin
+        User.MicLock := false;
+        for I := 0 to High(fMics) do
+          if SameText(fMics[I].Name, Clean) then
+            Keeps := false;
+      end;
+      if Keeps then
         for I := 0 to High(fMics) do
           if SameText(fMics[I].Name, Trim(User.Nick)) then
             QueueMicChange(Self, I, Clean);

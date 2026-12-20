@@ -108,6 +108,7 @@ var
   SeriesTicks:  array[0..IMaxPlayerCount-1] of cardinal;
   LeaveAt:      cardinal;  // SDL ticks when the song is left, 0 = not leaving
   RestartedAt:  cardinal;  // SDL ticks of the last capture restart
+  SlotLocked:   array[0..IMaxPlayerCount-1] of boolean; // nobody else can take it
   MicsSentAt:   cardinal;  // SDL ticks when the web pages got the microphones
   CaptureOurs:  boolean;   // the song selection started the capture
   MicNames:     TStringList; // names on the microphones at the last look
@@ -438,6 +439,7 @@ begin
       Mics[I].Name := ''
     else
       Mics[I].Name := Trim(Ini.Name[I]);
+    SlotLocked[I] := SongRequests.MicLocked(Mics[I].Name);
     Col := GetPlayerColor(Ini.PlayerColor[I]);
     Mics[I].Color := Format('#%.2x%.2x%.2x', [Round(Col.R * 255), Round(Col.G * 255), Round(Col.B * 255)]);
   end;
@@ -725,6 +727,7 @@ begin
           Text := Format(Language.Translate('VOICE_GOODBYE'), [Name])
         else
           Text := Format(Language.Translate('VOICE_FREE'), [Player + 1]);
+      vrLocked:  Text := Format(Language.Translate('VOICE_LOCKED'), [Name]);
       vrNotHeard: Text := Language.Translate('VOICE_NOT_HEARD');
     else
       Text := Language.Translate('VOICE_NOT_UNDERSTOOD');
@@ -792,6 +795,19 @@ begin
   SetFontColor(1, 1, 1, Alpha);
   SetFontPos(68, Y + 11);
   PrintText(Text);
+end;
+
+// a small gold padlock with a dark outline, centred at CX, CY
+procedure DrawPadlock(CX, CY: single);
+begin
+  Renderer.DepthTest := false;
+  Renderer.DrawQuad(CX - 4.5, CY - 8, 0, 9, 8, 0.2, 0.12, 0.02, 1);
+  Renderer.DrawQuad(CX - 6.5, CY - 2.5, 0, 13, 10, 0.2, 0.12, 0.02, 1);
+  Renderer.DrawQuad(CX - 3.5, CY - 7, 0, 7, 2, 1, 0.8, 0.22, 1);
+  Renderer.DrawQuad(CX - 3.5, CY - 7, 0, 2, 6, 1, 0.8, 0.22, 1);
+  Renderer.DrawQuad(CX + 1.5, CY - 7, 0, 2, 6, 1, 0.8, 0.22, 1);
+  Renderer.DrawQuad(CX - 5.5, CY - 1.5, 0, 11, 8, 1, 0.8, 0.22, 1);
+  Renderer.DrawQuad(CX - 1, CY + 0.5, 0, 2, 4, 0.2, 0.12, 0.02, 1);
 end;
 
 procedure PlayerSlotsDraw;
@@ -888,6 +904,9 @@ begin
     SetFontColor(1, 1, 1, 1);
     SetFontPos(CX - TextWidth(Text) / 2, Y + 3);
     PrintText(Text);
+
+    if HasName(I) and SlotLocked[I] then
+      DrawPadlock(X + BOX_SIZE - 3, Y + BOX_SIZE - 5);
 
     // the player's name below
     if HasName(I) then

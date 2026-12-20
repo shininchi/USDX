@@ -753,9 +753,13 @@ body.lucky-open .qblock.floating { display: none; }
   color: var(--muted);
 }
 
+.mic-lock-note { margin: 6px 0 0 32px; font-size: 13px; color: var(--muted); }
+
 /* admin: microphones */
 .mic-admin { display: grid; gap: 10px; }
 .mic-row { display: flex; align-items: center; gap: 8px; }
+.mic-row .mic-box { position: relative; }
+.mic-lock { position: absolute; right: -8px; bottom: -8px; font-size: 16px; }
 .mic-row input { flex: 1; min-width: 0; }
 .mic-row button { flex: none; }
 .mic-row .mic-box.big { width: 44px; height: 44px; font-size: 20px; }

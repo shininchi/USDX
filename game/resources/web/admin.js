@@ -175,7 +175,8 @@ function renderMics(data, force) {
   $('micRows').replaceChildren(...data.mics.map(mic => {
     const input = el('input', { type: 'text', maxlength: '24', list: 'knownNicks', value: mic.name, placeholder: t('mic_free') });
     const box = el('span', { class: `mic-box big${mic.name ? ' taken' : ''}`,
-      style: `border-color: ${mic.color}; ${mic.name ? `background: ${mic.color};` : ''}`, text: String(mic.n) });
+      style: `border-color: ${mic.color}; ${mic.name ? `background: ${mic.color};` : ''}`, text: String(mic.n) },
+      mic.locked ? el('span', { class: 'mic-lock', text: '🔒', title: t('mic_lock') }) : null);
     const form = el('form', { class: 'mic-row', onsubmit: e => { e.preventDefault(); setMic(mic.n, input.value); } },
       box, input,
       el('button', { class: 'btn-primary', type: 'submit', text: t('save') }),
