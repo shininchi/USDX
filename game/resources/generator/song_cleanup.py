@@ -831,18 +831,50 @@ def without_empty_notes(line):
     return kept
 
 
-def without_late_holds(word, beat_seconds):
+HOLD_STOP_SECONDS = 0.3    # in 23101 held line ends of human charts, 0.2% go on
+HOLD_LEAP_SEMITONES = 8    # after such a stop, and 0.4% after such a leap
+BAND_DB = 3                # quieter than the word: what the band left in the vocals
+STOPPED_DB = 6             # all that follows the stop; as loud as the word, it is sung
+
+
+def without_late_holds(word, levels, gap, beat_seconds):
     """The last word of a line, stretched by the aligner over what follows
     the voice, keeps notes of reverb or of instruments left in the vocals
-    seconds after it is sung: a held syllable does not stop that long and
-    go on. Those notes are dropped. Returns the word's notes."""
+    after it is sung: a held syllable does not stop and go on, nor leap far
+    to a quieter note. Those notes are dropped, but not what is as loud as
+    the word after a short stop (an "oh"). Returns the word's notes."""
     for k in range(1, len(word)):
-        if word[k].is_continuation and \
-                (word[k].start - word[k - 1].end) * beat_seconds >= LONG_PAUSE_SECONDS:
+        if not word[k].is_continuation:
+            continue
+        pause = (word[k].start - word[k - 1].end) * beat_seconds
+        stopped, leapt = pause >= LONG_PAUSE_SECONDS, False
+        if levels:
+            loud = [note_level(n, levels, gap, beat_seconds) for n in word]
+            stopped = stopped or pause >= HOLD_STOP_SECONDS and max(loud[k:]) <= max(loud[:k]) - STOPPED_DB
+            leapt = abs(word[k].pitch - word[k - 1].pitch) >= HOLD_LEAP_SEMITONES and \
+                loud[k] <= max(loud[:k]) - BAND_DB
+        if stopped or leapt:
             kept = word[:k]
             if not kept[-1].ends_word:
                 kept[-1].text += " "
             return kept
+    return word
+
+
+def without_early_start(word, levels, gap, beat_seconds):
+    """The first syllable of a line may start on the band before the voice:
+    a quieter note, and then a stop or a leap to the held one where it is
+    sung. The syllable goes there. Returns the word's notes."""
+    word = list(word)
+    while levels and len(word) > 1 and word[1].is_continuation:
+        early, sung = word[0], word[1]
+        apart = (sung.start - early.end) * beat_seconds >= HOLD_STOP_SECONDS or \
+            abs(sung.pitch - early.pitch) >= HOLD_LEAP_SEMITONES
+        if not apart or note_level(early, levels, gap, beat_seconds) > \
+                note_level(sung, levels, gap, beat_seconds) - BAND_DB:
+            break
+        sung.text = early.text.rstrip() + sung.text.strip()[1:] + (" " if sung.ends_word or early.ends_word else "")
+        del word[0]
     return word
 
 
@@ -1690,7 +1722,8 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         lines = break_lines(merged, beat_seconds)
     for line in lines:
         if line:
-            line[-1] = without_late_holds(line[-1], beat_seconds)
+            line[0] = without_early_start(line[0], levels, gap_ms / 1000.0, beat_seconds)
+            line[-1] = without_late_holds(line[-1], levels, gap_ms / 1000.0, beat_seconds)
             line[-1] = without_faint_end(line, levels, gap_ms / 1000.0, beat_seconds)
     shown = []
     for line in split_at_silences(lines, beat_seconds):
