@@ -231,6 +231,49 @@ def plain_lyrics(path):
     return lines
 
 
+# everyday words that tell a language from the others. Catalan and Galician
+# are only here so they are not taken for Spanish or Portuguese: Whisper is
+# left to recognise them
+COMMON_WORDS = {
+    "es": "que de la el en y no me a mi tu te se lo un una es con por para si yo los las del más qué como cuando está "
+          "estoy pero todo ya sin porque soy eres quiero ser hay su al le nos muy aquí nada este esta",
+    "en": "the you i to and a me my it in of that is on your we be for all no do don't i'm it's but so with this just "
+          "what can when are was have not they she he will know if there like up out now from at",
+    "fr": "je de la le et que tu les à un pas en une mon dans est pour des moi ne qui ce sur toi plus on mais me te j'ai "
+          "c'est du se comme il elle nous vous si au avec tout ma",
+    "de": "ich du und die der das nicht ist ein mich in mir wir es dich zu den mit so wie auf war wenn sie was dir nur "
+          "für bin eine von mein aber auch noch alles hast kann",
+    "it": "che di la il non e mi un è per ti a una in sono più se ma con io tu come lo ho del della perché cosa questo "
+          "quando gli nel sei mio chi anche già le",
+    "pt": "que de o a não e eu você me um uma é pra do da em no na se meu te com mais minha os as por seu quando tudo "
+          "sem vai tem ser só mas está sua muito bem aqui já",
+    "ca": "que de la el i no em amb un una per és les els tu jo si meu com del més però quan tot sóc són aquest aquesta "
+          "al va vull res sense ets estic molt ja d'un l'amor nosaltres",
+    "gl": "que de a o e non me unha un do da no na eu ti é os as por máis cando coa co meu miña son sen todo pero polo "
+          "pola dun dunha teu túa moi xa hai",
+}
+LYRICS_WORDS = 25       # fewer do not tell the language
+COMMON_SHARE = 0.2      # words of the lyrics that are everyday ones
+LANGUAGE_MARGIN = 1.35  # times more everyday words than the next language
+
+
+def lyrics_language(path):
+    """The language of a lyrics file, None if it is not clear.
+
+    Whisper tells it from the first 30 seconds, which are often music: it took
+    a Spanish song with a long intro for an English one."""
+    words = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)*",
+                       unicodedata.normalize("NFC", " ".join(plain_lyrics(path))).lower().replace("\u2019", "'"))
+    if len(words) < LYRICS_WORDS:
+        return None
+    shares = sorted(((sum(w in common for w in words) / len(words), code)
+                     for code, common in ((c, set(t.split())) for c, t in COMMON_WORDS.items())), reverse=True)
+    (share, code), (second, _) = shares[:2]
+    if share < COMMON_SHARE or share < second * LANGUAGE_MARGIN or code not in LANGUAGE_CODES:
+        return None
+    return code
+
+
 def lyrics_in(folder):
     for name in sorted(os.listdir(folder)):
         if name.lower() in LYRICS_FILES or name.lower().endswith(".lyrics.txt"):
@@ -1012,6 +1055,10 @@ def main():
                 if lyrics:
                     source = "lrclib" if LYRICS_FROM == "LRCLIB" else "lrcmux"
         say("@@LYRICS " + source)
+        if lyrics and not language:
+            language = lyrics_language(lyrics)
+            if language:
+                print("Language of the lyrics: " + language, flush=True)
         try:
             run_ultrasinger(args, work, language, lyrics)
         except RuntimeError as e:
