@@ -1101,6 +1101,190 @@ def trim_line_edges(aligned, levels, audio=None):
     return aligned
 
 
+SECOND_MODEL = "small"      # Whisper's, half a minute a song; its word times are good enough
+SECOND_BEFORE_SECONDS = 0.8 # a line is listened to from this before it...
+SECOND_AFTER_SECONDS = 0.3  # ...to this after the next one starts...
+SECOND_CUT_SECONDS = 0.4    # its second word this close to where that begins: the line was sung before it
+SECOND_TOGETHER = 1         # more words than this on the same instant as the one before: not found
+SECOND_LONGEST_SECONDS = 15 # ...or at most this long
+SECOND_OFF_SECONDS = 0.45   # a line this far from where it is heard is placed again...
+SECOND_BETTER_SECONDS = 0.2 # ...and stays there if it gets this much closer
+SECOND_WORD_SECONDS = 0.9   # only some word is this late: just that one is moved...
+SECOND_SHIFT_SECONDS = 0.3  # listened to again, starting this much later, before moving anything...
+SECOND_SURE_SECONDS = 0.15  # ...and heard at the same times
+REPEATED_WORDS = 3          # the same word this many times in a row may be one place off...
+REPEATED_OFF_SECONDS = 0.2  # ...when they are heard this far
+LATE_FROM_WORD = 3          # ...if it is not one of the line's first three
+
+
+def line_hearer(audio, language):
+    """A function (words, start, end) -> [(start, end) of each word], or None:
+    where Whisper hears each word of a line it is told, between those
+    seconds. It is not asked what is sung, which it often mistakes with a
+    choir behind, only when."""
+    import numpy as np
+    from faster_whisper import WhisperModel
+    from faster_whisper.audio import pad_or_trim
+    from faster_whisper.tokenizer import Tokenizer
+    model = WhisperModel(SECOND_MODEL, device="cpu", compute_type="int8")
+    tokenizer = Tokenizer(model.hf_tokenizer, True, task="transcribe", language=language)
+    audio = np.asarray(audio, dtype=np.float32)
+
+    def hear(words, start, end):
+        start = max(0.0, start)
+        piece = audio[int(start * 16000):int(end * 16000)]
+        if len(piece) < 4800 or not any(normalize(w) for w in words):
+            return None
+        features = model.feature_extractor(piece)
+        found = model.find_alignment(tokenizer, [tokenizer.encode(" " + " ".join(words))],
+                                     model.encode(pad_or_trim(features)), features.shape[-1])
+        times = []
+        for w in found[0] if found else []:
+            if not w["word"].strip():
+                continue
+            if w["word"].startswith(" ") or not times:
+                times.append([start + float(w["start"]), start + float(w["end"])])
+            elif normalize(w["word"]):  # punctuation apart does not make it longer
+                times[-1][1] = start + float(w["end"])
+        return [tuple(t) for t in times] if len(times) == len(words) else None
+    return hear
+
+
+def distance(words, heard):
+    """How far a line's words are from where they are heard: usually, and at
+    most. Not its first one, which Whisper starts in the silence before it."""
+    off = [abs(w["start"] - h[0]) for w, h in zip(words[1:], heard[1:])]
+    return median(off), max(off)
+
+
+def letters_of_words(seg):
+    """The letters' times of each word of a segment."""
+    letters = [[]]
+    for c in seg.get("chars") or []:
+        if c.get("char") == " ":
+            letters.append([])
+        else:
+            letters[-1].append(c)
+    return letters
+
+
+def spread_letters(letters, start, end):
+    for n, c in enumerate(letters):
+        c["start"] = start + (end - start) * n / len(letters)
+        c["end"] = start + (end - start) * (n + 1) / len(letters)
+
+
+def repeated_where_heard(seg, words, heard):
+    """The same word several times in a row ("no, no, no") fits the aligner
+    also one place off: they go where they are heard. Returns whether any
+    did."""
+    letters, moved, i = letters_of_words(seg), False, 0
+    while i < len(words):
+        j = i + 1
+        while j < len(words) and normalize(words[j]["word"]) == normalize(words[i]["word"]):
+            j += 1
+        if j - i >= REPEATED_WORDS and \
+                median([abs(words[k]["start"] - heard[k][0]) for k in range(i, j)]) >= REPEATED_OFF_SECONDS and \
+                all(heard[k + 1][0] - heard[k][0] >= 0.15 for k in range(i, j - 1)) and \
+                (i == 0 or heard[i][0] > words[i - 1]["start"] + 0.1):
+            last_end = max(words[j - 1]["end"], heard[j - 1][1])
+            for k in range(i, j):
+                words[k]["start"] = round(float(heard[k][0]), 3)
+                words[k]["end"] = round(float(min(heard[k][1], heard[k + 1][0]) if k + 1 < j else last_end), 3)
+                if len(letters) == len(words):
+                    spread_letters(letters[k], words[k]["start"], words[k]["end"])
+            if i:
+                words[i - 1]["end"] = min(words[i - 1]["end"], words[i]["start"])
+            if j < len(words):
+                words[j - 1]["end"] = max(words[j - 1]["start"] + 0.05, min(last_end, words[j]["start"]))
+            moved = True
+        i = j
+    return moved
+
+
+def late_words_where_heard(seg, words, heard):
+    """A word left on the choir after a line, far later than it is heard,
+    goes there, with its letters spread over it. Not the line's first words,
+    which Whisper hears early, in the silence before them. Returns whether
+    any did."""
+    letters, moved = letters_of_words(seg), False
+    for i, (start, end) in enumerate(heard):
+        if i < min(LATE_FROM_WORD, len(words) - 1) or words[i]["start"] - start < SECOND_WORD_SECONDS:
+            continue
+        # heard glued to the word before it: that one keeps some time
+        start = round(float(max(start, words[i - 1]["start"] + 0.3)), 3)
+        end = round(float(end), 3)
+        if start > end - 0.1:
+            continue
+        words[i]["start"], words[i]["end"] = start, end
+        words[i - 1]["end"] = min(words[i - 1]["end"], start)
+        if len(letters) == len(words):
+            spread_letters(letters[i], start, end)
+        moved = True
+    return moved
+
+
+def line_again(words, heard, off, align):
+    """The (words, letters) of a line aligned again only around where it is
+    heard, or None if that does not bring them closer."""
+    start = max(0.0, heard[0][0] - 0.1, heard[1][0] - 0.8)  # its first word is heard in the silence before it
+    again = align([{"text": " ".join(w["word"] for w in words), "start": start,
+                    "end": heard[-1][1] + 0.2}]).get("segments", [])
+    new = [w for s in again for w in s.get("words", [])]
+    if len(new) != len(words) or any("start" not in w or "end" not in w for w in new):
+        return None
+    usual, most = distance(new, heard)
+    if usual > off[0] + 0.05 or most > off[1] + 0.05 or \
+            max(off[0] - usual, off[1] - most) < SECOND_BETTER_SECONDS:
+        return None
+    chars = []
+    for s in again:
+        chars += ([{"char": " "}] if chars else []) + list(s.get("chars") or [])
+    return new, chars
+
+
+def second_opinion(aligned, hear, align):
+    """A choir or a loop behind the singer misleads the aligner, which then
+    spreads a line's words over it, up to 2 s late. Whisper follows the
+    singer better: the lines far from where it hears them (see line_hearer)
+    are aligned again, only around there. Changes the segments in place."""
+    lines = [(seg, seg.get("words", [])) for seg in aligned]
+    lines = [(seg, words) for seg, words in lines if words and all("start" in w and "end" in w for w in words)]
+    starts = [words[0]["start"] for _, words in lines]
+    moved = 0
+    for n, (seg, words) in enumerate(lines):
+        if len(words) < 3:
+            continue
+        end = starts[n] + SECOND_LONGEST_SECONDS
+        if n + 1 < len(lines):
+            end = min(end, starts[n + 1] + SECOND_AFTER_SECONDS)
+        begin = starts[n] - SECOND_BEFORE_SECONDS
+        heard = hear([w["word"] for w in words], begin, end)
+        if not heard or heard[1][0] < begin + SECOND_CUT_SECONDS or \
+                sum(b[0] - a[0] < 0.03 for a, b in zip(heard, heard[1:])) > SECOND_TOGETHER:
+            continue
+        off = distance(words, heard)
+        names = [normalize(w["word"]) for w in words]
+        repeated = any(len(set(names[i:i + REPEATED_WORDS])) == 1 for i in range(len(names) - REPEATED_WORDS + 1))
+        if off[0] < SECOND_OFF_SECONDS and off[1] < (REPEATED_OFF_SECONDS if repeated else SECOND_WORD_SECONDS):
+            continue
+        # where it is not sure, it says something else from another start
+        again = hear([w["word"] for w in words], begin + SECOND_SHIFT_SECONDS, end - SECOND_SHIFT_SECONDS / 2)
+        if not again or median([abs(a[0] - b[0]) for a, b in zip(heard[1:], again[1:])]) > SECOND_SURE_SECONDS:
+            continue
+        placed = off[0] >= SECOND_OFF_SECONDS and line_again(words, heard, off, align)
+        if placed:
+            words, chars = placed
+            seg.update(words=words, chars=chars)
+        late = late_words_where_heard(seg, words, heard)
+        if not repeated_where_heard(seg, words, heard) and not late and not placed:
+            continue
+        seg.update(start=words[0]["start"], end=words[-1]["end"])
+        moved += 1
+    if moved:
+        print("[lyrics] %d lines moved to where Whisper hears them" % moved, flush=True)
+
+
 def install(lyrics_path):
     import whisperx
     timed = read_timed_lyrics(lyrics_path)
@@ -1130,6 +1314,11 @@ def install(lyrics_path):
             placed = fitted and timed_segments(fitted, seconds)
             if placed:
                 result = original_align(placed, model, metadata, audio, *args, **kwargs)
+                try:
+                    second_opinion(result.get("segments", []), line_hearer(audio, metadata.get("language")),
+                                   lambda w: original_align(w, model, metadata, audio, *args, **kwargs))
+                except Exception as e:  # the aligner's times do without it
+                    print("[lyrics] No second hearing: %s" % e, flush=True)
                 trim_line_edges(result.get("segments", []), levels, audio)
                 return result
             # lyrics without times: placed where Whisper heard their words,
@@ -1240,6 +1429,28 @@ def playable_video():
     setattr(youtube, "__start_download", start_download)
 
 
+def silence_choirs():
+    """Silences in the separated vocals, before anything listens to them,
+    where only a choir or a loop on one side of the stereo sounds (see
+    song_cleanup.choir_alone): words were placed on it and it got notes."""
+    from modules.Audio import separation
+    original = separation.separate_vocal_from_audio
+
+    def separated(*args, **kwargs):
+        folder = original(*args, **kwargs)
+        try:
+            import song_cleanup
+            spans = song_cleanup.silence_choir(os.path.join(folder, "vocals.wav"))
+            if spans:
+                print("[lyrics] %d stretches with only a choir silenced (%.0f s)" % (
+                    len(spans), sum(b - a for a, b in spans)), flush=True)
+        except Exception as e:  # the song is made as it sounds
+            print("[lyrics] Choirs not silenced: %s" % e, flush=True)
+        return folder
+
+    separation.separate_vocal_from_audio = separated
+
+
 def skip_musicbrainz():
     """UltraSinger looks the song up on MusicBrainz and asks the Cover Art
     Archive for the cover of every release found, which takes minutes;
@@ -1264,6 +1475,7 @@ def main():
     if os.environ.get("USDX_SKIP_MUSICBRAINZ"):
         skip_musicbrainz()
     playable_video()
+    silence_choirs()
     runpy.run_path(script, run_name="__main__")
 
 

@@ -861,6 +861,223 @@ def without_late_holds(word, levels, gap, beat_seconds):
     return word
 
 
+CHOIR_DB = 12  # a held note this much further from the centre than its line is not the singer
+
+
+def centre_levels(vocals_wav):
+    """For each 10 ms, how many dB the separated vocals lose when only what
+    sounds in the middle of the stereo is kept: little for the singer, a lot
+    for a choir or an instrument on one side. Empty for a mono recording."""
+    try:
+        import librosa
+        import numpy as np
+        import scipy.ndimage
+        y, sr = librosa.load(vocals_wav, sr=None, mono=False)
+        if y.ndim < 2 or np.allclose(y[0], y[1], atol=1e-3):
+            return []
+        left, right = (librosa.stft(c, n_fft=4096, hop_length=1024) for c in y[:2])
+
+        def smooth(x):
+            return scipy.ndimage.uniform_filter(x, (3, 3))
+        same = 2 * smooth((left * right.conj()).real) / (smooth(abs(left) ** 2) + smooth(abs(right) ** 2) + 1e-12)
+        middle = librosa.istft((left + right) / 2 * np.clip((same - 0.8) / 0.17, 0, 1), hop_length=1024,
+                               length=y.shape[1])
+
+        def level(x):
+            x = librosa.resample(x, orig_sr=sr, target_sr=16000)
+            return librosa.amplitude_to_db(librosa.feature.rms(y=x, frame_length=640, hop_length=160)[0],
+                                           ref=1.0, amin=1e-4, top_db=None)
+        return list(level((y[0] + y[1]) / 2) - level(middle))
+    except Exception as e:  # cleaning up still works without it
+        print("No centre levels: %s" % e, flush=True)
+        return []
+
+
+CHOIR_HEARD_DB = -45       # quieter than this against the loudest moment is not worth silencing
+CHOIR_ALONE_SECONDS = 0.4  # only a choir alone this long is silenced
+CHOIR_EDGE_SECONDS = 0.08  # left sounding at each side of it, where the singer comes and goes
+CHOIR_SMOOTH = 15          # frames of 10 ms the loss is looked at over
+CHOIR_CHORUS_SECONDS = 5   # a loud choir this long sings a chorus, not behind the singer...
+CHOIR_CHORUS_GAP = 0.6     # ...also with breaks this short
+CHOIR_CHORUS_DB = 12       # loud: up to this much below the singer
+WIDE_SINGER_DB = 8         # a singer who loses this much is not in the middle (doubled voices)
+
+
+def choir_alone(centre, levels):
+    """The (start, end) seconds where the separated vocals are only a choir
+    or a loop away from the middle of the stereo. None if the singer is not
+    in the middle either. A chorus sung by a choir is left: it is what the
+    player sings."""
+    import numpy as np
+    import scipy.ndimage
+    n = min(len(centre), len(levels))
+    if not n:
+        return []
+    lost = scipy.ndimage.median_filter(np.asarray(centre[:n], dtype=float), CHOIR_SMOOTH)
+    heard = np.asarray(levels[:n]) > CHOIR_HEARD_DB
+    if not heard.any():
+        return []
+    singer = np.median(lost[heard])
+    if singer > WIDE_SINGER_DB:
+        return []
+    alone, spans, start = heard & (lost > singer + CHOIR_DB), [], None
+    for i in range(n + 1):
+        # a silence goes on with what was before it
+        if i < n and (alone[i] or start is not None and not heard[i]):
+            start = i if start is None else start
+        elif start is not None:
+            first, last = start * PITCH_FRAME + CHOIR_EDGE_SECONDS, i * PITCH_FRAME - CHOIR_EDGE_SECONDS
+            if last - first >= CHOIR_ALONE_SECONDS - 2 * CHOIR_EDGE_SECONDS:
+                spans.append((first, last))
+            start = None
+    if not spans:
+        return spans
+    loud, silenced = np.asarray(levels[:n], dtype=float), np.zeros(n, dtype=bool)
+    for first, last in spans:
+        silenced[int(first / PITCH_FRAME):int(last / PITCH_FRAME)] = True
+    usual = np.median(loud[heard & ~silenced]) if (heard & ~silenced).any() else 0.0
+
+    def is_loud(first, last):
+        part = loud[int(first / PITCH_FRAME):int(last / PITCH_FRAME)]
+        return len(part) and np.percentile(part, 75) > usual - CHOIR_CHORUS_DB
+    kept, group = [], []
+    for span in spans + [None]:
+        if span and is_loud(*span) and group and span[0] - group[-1][1] < CHOIR_CHORUS_GAP:
+            group.append(span)
+            continue
+        if group and group[-1][1] - group[0][0] < CHOIR_CHORUS_SECONDS:
+            kept += group
+        group = []
+        if span and is_loud(*span):
+            group = [span]
+        elif span:
+            kept.append(span)
+    return kept
+
+
+def silence_choir(vocals_wav):
+    """Silences in the separated vocals the stretches of choir_alone, which
+    would be taken for the singer by all that comes after (words, notes)."""
+    centre = centre_levels(vocals_wav)
+    spans = choir_alone(centre, vocal_levels(vocals_wav)) if centre else []
+    if not spans:
+        return spans
+    import numpy as np
+    import soundfile
+    with soundfile.SoundFile(vocals_wav) as f:
+        sr, subtype = f.samplerate, f.subtype
+        y = f.read(dtype="float32", always_2d=True)
+    gain, fade = np.ones(len(y), dtype="float32"), int(0.02 * sr)
+    for start, end in spans:
+        a, b = int(start * sr), min(int(end * sr), len(y))
+        if b - a > 2 * fade:
+            gain[a:b] = 0
+            gain[a:a + fade] = np.linspace(1, 0, fade)
+            gain[b - fade:b] = np.linspace(0, 1, fade)
+    soundfile.write(vocals_wav, y * gain[:, None], sr, subtype=subtype)
+    return spans
+
+
+CHOIR_TAIL_DB = 10        # what is sung and the choir after it in the same note differ by this
+CHOIR_ONLY_DB = 20        # losing less than this, the singer is still fading in it
+CHOIR_TAIL_SECONDS = 0.3  # a shorter tail is left
+CHOIR_SUNG_SECONDS = 0.15 # the syllable keeps at least this
+
+
+def cut_choir_tail(line, centre, gap, beat_seconds):
+    """Ends the last syllable of a line where the singer, in the middle of
+    the stereo, gives way to a choir: the rules that look at the pitch would
+    move it to the choir. Only where the syllable clearly has both. Returns
+    the notes left out, its held ones after that."""
+    import numpy as np
+    word = line[-1]
+    k = len(word) - 1
+    while k > 0 and word[k].is_continuation:
+        k -= 1
+    held = word[k:]
+    first, end = (int((gap + beat * beat_seconds) / PITCH_FRAME) for beat in (held[0].start, held[-1].end))
+    lost = np.asarray(centre[max(0, first):max(0, end)], dtype=float)
+    sung, tail = int(CHOIR_SUNG_SECONDS / PITCH_FRAME), int(CHOIR_TAIL_SECONDS / PITCH_FRAME)
+    if len(lost) < sung + tail:
+        return []
+    levels = sorted(note_level(n, centre, gap, beat_seconds) for w in line for n in w)
+    usual = levels[len(levels) // 4]
+    total = np.cumsum(lost)
+    cuts = np.arange(sung, len(lost) - tail + 1)
+    before = total[cuts - 1] / cuts
+    after = (total[-1] - total[cuts - 1]) / (len(lost) - cuts)
+    best = int(np.argmax((after - before) ** 2 * cuts * (len(lost) - cuts) * (after > before)))
+    if np.median(lost[cuts[best]:]) < CHOIR_ONLY_DB or after[best] - max(before[best], usual) < CHOIR_TAIL_DB:
+        return []
+    stop = held[0].start + max(1, int(cuts[best] * PITCH_FRAME / beat_seconds))
+    left = [n for n in held if n.start >= stop]
+    kept = held[:len(held) - len(left)]
+    kept[-1].length = min(kept[-1].length, stop - kept[-1].start)
+    if left and not kept[-1].ends_word:
+        kept[-1].text += " "
+    return left
+
+
+WORD_PAUSE_SECONDS = 0.7  # 1 in 1200 last words of the human charts stops this long before its last syllable
+
+
+def last_syllable_joined(word, beat_seconds):
+    """The last syllable of a line's last word, left far after the rest of
+    the word (on a choir, on the band), is sung right after it: it gets half
+    the time of the note before. Returns the word."""
+    k = len(word) - 1
+    while k > 0 and word[k].is_continuation:
+        k -= 1
+    if k < 1 or word[k - 1].length < 2 or (word[k].start - word[k - 1].end) * beat_seconds < WORD_PAUSE_SECONDS:
+        return word
+    before, last = word[k - 1], word[k]
+    ending = word[-1].ends_word
+    last.length = before.length // 2
+    before.length -= last.length
+    last.start, last.pitch = before.end, before.pitch
+    if ending and not last.ends_word:
+        last.text += " "
+    return word[:k + 1]
+
+
+def without_choir_end(line, centre, gap, beat_seconds):
+    """A choir or a loop behind the singer goes on after a line and looks
+    like its last syllable, held. The singer is in the middle of the stereo
+    and these usually are not. Returns the last word of the line."""
+    word = line[-1]
+    if not centre:
+        return word
+    lost = sorted(note_level(n, centre, gap, beat_seconds) for w in line for n in w)
+    limit = lost[len(lost) // 4] + CHOIR_DB  # half of a line may be on the choir
+    kept = list(word)
+    while len(kept) > 1 and kept[-1].is_continuation and \
+            note_level(kept[-1], centre, gap, beat_seconds) > limit:
+        kept.pop()
+    if len(kept) < len(word) and not kept[-1].ends_word:
+        kept[-1].text += " "
+    # its last syllable may have been placed on it, away from the one before:
+    # it was sung right after that one, which gives it half its time
+    if len(kept) > 1 and not kept[-1].is_continuation and kept[-2].length >= 2 and \
+            (kept[-1].start - kept[-2].end) * beat_seconds >= HOLD_STOP_SECONDS and \
+            note_level(kept[-1], centre, gap, beat_seconds) > limit:
+        before, last = kept[-2], kept[-1]
+        last.length = before.length // 2
+        before.length -= last.length
+        last.start, last.pitch = before.end, before.pitch
+        return kept
+    # the last note itself may go on into it
+    last = kept[-1]
+    first = int((gap + last.start * beat_seconds) / PITCH_FRAME)
+    frame = int((gap + last.end * beat_seconds) / PITCH_FRAME)
+    end = frame
+    while end > first and end <= len(centre) and centre[end - 1] > limit:
+        end -= 1
+    if (frame - end) * PITCH_FRAME >= LINE_END_MIN:
+        shortest = max(1, int(round(LINE_END_MIN / beat_seconds)))
+        last.length = max(min(shortest, last.length), last.length - int((frame - end) * PITCH_FRAME / beat_seconds))
+    return kept
+
+
 def without_early_start(word, levels, gap, beat_seconds):
     """The first syllable of a line may start on the band before the voice:
     a quieter note, and then a stop or a leap to the held one where it is
@@ -1668,7 +1885,7 @@ def trim_to_steady(notes, track, gap, beat_seconds):
             note.start, note.length = start, end - start
 
 
-def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pitch_track=None, split=None, levels=None, letters=None):
+def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pitch_track=None, split=None, levels=None, letters=None, centre=None):
     beat_seconds = 60.0 / (bpm * 4)
     notes = parse_notes(body)
     if not notes:
@@ -1702,6 +1919,11 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
     if voiced:
         for line in (lines_like_lyrics(merged, lyric_lines) if lyric_lines else break_lines(merged, beat_seconds)):
             if line and line[-1]:
+                if centre:
+                    left = cut_choir_tail(line, centre, gap_ms / 1000.0, beat_seconds)
+                    if left:
+                        line[-1] = [n for n in line[-1] if not any(n is x for x in left)]
+                        merged = [n for n in merged if not any(n is x for x in left)]
                 fit_line_end([n for word in line for n in word], voiced, gap_ms / 1000.0, beat_seconds)
                 trim_line_end(line[-1][-1], voiced, gap_ms / 1000.0, beat_seconds)
     # the pitch of each note, once it is where it is sung
@@ -1724,6 +1946,8 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         if line:
             line[0] = without_early_start(line[0], levels, gap_ms / 1000.0, beat_seconds)
             line[-1] = without_late_holds(line[-1], levels, gap_ms / 1000.0, beat_seconds)
+            line[-1] = last_syllable_joined(line[-1], beat_seconds)
+            line[-1] = without_choir_end(line, centre, gap_ms / 1000.0, beat_seconds)
             line[-1] = without_faint_end(line, levels, gap_ms / 1000.0, beat_seconds)
     shown = []
     for line in split_at_silences(lines, beat_seconds):
