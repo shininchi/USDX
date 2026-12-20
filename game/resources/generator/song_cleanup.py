@@ -625,9 +625,13 @@ def note_level(note, levels, gap, beat_seconds):
 def drop_stray_notes(notes, levels, gap, beat_seconds):
     """Reverb, echoes and backing voices left in the separated vocals make
     notes far above or below the singer and quieter than them, often held
-    at the end of a line where nobody is heard. Such a hold is dropped; a
-    syllable keeps its note, moved to the singer's octave. Returns the new
-    list of notes."""
+    at the end of a line where nobody is heard. Such a hold is dropped. A
+    syllable there goes to the next note of its word that is the singer's,
+    moving the syllables between along, as the aligner put it on the bass
+    left in the vocals ("de~for~me" an octave and a half under the voice,
+    20 dB quieter, before the voice sings it in Bigger Splash); with none,
+    it keeps its note, moved to the singer's octave. Returns the new list
+    of notes."""
     if not notes or not levels:
         return notes
     lengths = sorted((n.pitch, n.length) for n in notes)
@@ -640,17 +644,37 @@ def drop_stray_notes(notes, levels, gap, beat_seconds):
 
     loudness = [note_level(n, levels, gap, beat_seconds) for n in notes]
     around = STRAY_AROUND / beat_seconds
-    out = []
+    stray = set()
     for i, note in enumerate(notes):
         loudest = max(loudness[j] for j in range(len(notes))
                       if abs(notes[j].start - note.start) <= around)
         if abs(note.pitch - usual) > STRAY_SEMITONES and loudness[i] < loudest - STRAY_DB:
-            if note.is_continuation:
-                if note.ends_word and out and not out[-1].ends_word:
-                    out[-1].text += " "
+            stray.add(id(note))
+    out = []
+    for word in words(notes):
+        word = list(word)
+        ending = word[-1].ends_word
+        k = 0
+        while k < len(word):
+            note = word[k]
+            if id(note) not in stray:
+                k += 1
                 continue
-            note.pitch -= 12 * round((note.pitch - usual) / 12.0)
-        out.append(note)
+            if note.is_continuation:
+                del word[k]
+                continue
+            later = next((j for j in range(k + 1, len(word))
+                          if word[j].is_continuation and id(word[j]) not in stray), None)
+            if later is None:
+                note.pitch -= 12 * round((note.pitch - usual) / 12.0)
+                k += 1
+                continue
+            for j in range(later, k, -1):
+                word[j].text = word[j - 1].text.rstrip(" ")
+            del word[k]
+        if word and ending and not word[-1].ends_word:
+            word[-1].text = word[-1].text.rstrip(" ") + " "
+        out.extend(word)
     return out
 
 
@@ -841,8 +865,11 @@ def without_late_holds(word, levels, gap, beat_seconds):
     """The last word of a line, stretched by the aligner over what follows
     the voice, keeps notes of reverb or of instruments left in the vocals
     after it is sung: a held syllable does not stop and go on, nor leap far
-    to a quieter note. Those notes are dropped, but not what is as loud as
-    the word after a short stop (an "oh"). Returns the word's notes."""
+    to a note quieter than the syllable it holds. Those notes are dropped,
+    but not what is as loud as the word after a short stop (an "oh"). The
+    syllable is the measure, not the loudest of the word: Olivos' "abrazar-
+    les" is held 3 s, as loud as "les" and 4 dB under "a". Returns the
+    word's notes."""
     for k in range(1, len(word)):
         if not word[k].is_continuation:
             continue
@@ -852,7 +879,7 @@ def without_late_holds(word, levels, gap, beat_seconds):
             loud = [note_level(n, levels, gap, beat_seconds) for n in word]
             stopped = stopped or pause >= HOLD_STOP_SECONDS and max(loud[k:]) <= max(loud[:k]) - STOPPED_DB
             leapt = abs(word[k].pitch - word[k - 1].pitch) >= HOLD_LEAP_SEMITONES and \
-                loud[k] <= max(loud[:k]) - BAND_DB
+                loud[k] <= loud[k - 1] - BAND_DB
         if stopped or leapt:
             kept = word[:k]
             if not kept[-1].ends_word:
@@ -1457,6 +1484,8 @@ STRAY_START_SECONDS = 0.3    # voice before such a breath is the line before
 HELD_ON_SECONDS = 1.0        # or this long, if it goes on from the word before
 HELD_ON_GAP_SECONDS = 0.2    # right after it,
 HELD_ON_SEMITONES = 2        # and about its pitch
+HELD_APART_SECONDS = 0.5     # inside a sentence, the silence before its real start: a
+                             # shorter breath is the singer's, before the next word ("tras de mí, Y")
 
 
 def start_with_voice(notes, track, gap, beat_seconds):
@@ -1515,11 +1544,12 @@ def start_with_voice(notes, track, gap, beat_seconds):
     return out
 
 
-def give_back_held_notes(notes, track, gap, beat_seconds):
+def give_back_held_notes(notes, track, gap, beat_seconds, levels=None):
     """A word's first syllable that starts on the word before, still held at
     that pitch, and has its real start after a breath ("Lo" over the end of
-    "todo", "Cow" over "intensidad"): the voice before the breath is that
-    word's, as held notes of it. Returns the new list of notes."""
+    "todo", "Cow" over "intensidad", "se" over "verdad" 1.9 s before it is
+    heard in Bigger Splash): the voice before the breath is that word's, as
+    held notes of it. Returns the new list of notes."""
     import numpy as np
     out = []
     for word in words(notes):
@@ -1532,8 +1562,11 @@ def give_back_held_notes(notes, track, gap, beat_seconds):
         frame = lambda beat: int((gap + beat * beat_seconds) / PITCH_FRAME)
         a, b = frame(group[0].start), frame(group[-1].end)
         sung = ~np.isnan(track[max(0, a):max(0, b)]) if a >= 0 else np.array([], dtype=bool)
+        if levels and a >= 0:  # the reverb after the word before keeps a pitch, quieter than any voice
+            loud = np.array(levels[a:a + len(sung)], dtype=float)
+            sung[:len(loud)] &= loud >= SILENT_DB
         cut = None
-        if previous is not None and previous.ends_word and sung.any() and starts_sentence(group[0].text) and \
+        if previous is not None and previous.ends_word and sung.any() and \
                 (group[0].start - previous.end) * beat_seconds <= HELD_ON_GAP_SECONDS:
             breath = int(BREATH_SECONDS / PITCH_FRAME)
             first = int(np.argmax(sung))
@@ -1547,7 +1580,8 @@ def give_back_held_notes(notes, track, gap, beat_seconds):
                     (k - first) * PITCH_FRAME <= HELD_ON_SECONDS and \
                     (len(sung) - after) * PITCH_FRAME >= MIN_TRIMMED_SECONDS and \
                     (~np.isnan(before)).any() and (~np.isnan(start)).any() and \
-                    abs(np.nanmedian(before) - np.nanmedian(start)) <= HELD_ON_SEMITONES:
+                    abs(np.nanmedian(before) - np.nanmedian(start)) <= HELD_ON_SEMITONES and \
+                    (starts_sentence(group[0].text) or (after - k) * PITCH_FRAME >= HELD_APART_SECONDS):
                 cut = (k, after)
         if cut is None:
             out.extend(word)
@@ -1615,6 +1649,106 @@ def last_syllable_on_its_hold(notes, beat_seconds):
             word[k].text = text + (" " if ending and k == last else "")
             del word[held + 1:k]
         out.extend(word)
+    return out
+
+
+SYLLABLE_PAUSE_SECONDS = 0.7  # 1 in 33000 syllables of the human charts has its hold this far after it
+
+
+def syllable_after_its_pause(notes, beat_seconds):
+    """A syllable whose hold comes after a long silence is sung there: the
+    aligner put it right after the word before, on what is left of that one
+    ("verdad se~ esconde", "se" 1.9 s before it is heard, in Bigger Splash).
+    The syllable goes on its hold. Returns the new list of notes."""
+    out = []
+    for k, note in enumerate(notes):
+        after = notes[k + 1] if k + 1 < len(notes) else None
+        if after is not None and not note.is_continuation and not note.ends_word and \
+                after.is_continuation and (after.start - note.end) * beat_seconds >= SYLLABLE_PAUSE_SECONDS:
+            after.text = note.text + after.text.strip().lstrip("~") + (" " if after.ends_word else "")
+            continue
+        out.append(note)
+    return out
+
+
+SQUEEZED_END_SECONDS = 0.4     # a word sung in this little time,
+SQUEEZED_NOTE_SECONDS = 0.15   # none of its notes longer,
+UNSUNG_AFTER_SECONDS = 1.0     # and nothing written this long after it
+VOICE_UNDER_WORD_DB = 12       # voice this much quieter than the word is not the singer
+VOICE_FOUND_SECONDS = 0.3      # the voice after it, at least this much
+VOICE_BREAK_FRAMES = 3         # a gap of this many frames does not end a sound
+VOICE_PIECE_SECONDS = 0.1      # a sound shorter than this is no syllable
+
+
+def squeezed_word_on_its_voice(notes, track, levels, gap, beat_seconds):
+    """A word the aligner squeezed at the end of the one before, and the
+    voice that sings it after, with nothing written there ("pro-fun-do" in
+    a quarter of a second after "pies", sung 1.5 s later in Bigger Splash):
+    the word goes on that voice, a syllable on each sound, the sound the
+    longest split where its pitch changes most. Returns the new list of
+    notes."""
+    import numpy as np
+    if not levels or track is None:
+        return notes
+    frame = lambda beat: int((gap + beat * beat_seconds) / PITCH_FRAME)
+    beat_at = lambda f: int(round((f * PITCH_FRAME - gap) / beat_seconds))
+    ws = words(notes)
+    out = []
+    for i, word in enumerate(ws):
+        following = ws[i + 1][0] if i + 1 < len(ws) else None
+        sung = [n for n in word if not n.is_continuation]
+        if following is None or not sung or \
+                (word[-1].end - word[0].start) * beat_seconds > SQUEEZED_END_SECONDS or \
+                any(n.length * beat_seconds > SQUEEZED_NOTE_SECONDS for n in word) or \
+                (following.start - word[-1].end) * beat_seconds < UNSUNG_AFTER_SECONDS:
+            out.extend(word)
+            continue
+        before = [n for n in out[-3:]] + word
+        loud = max(note_level(n, levels, gap, beat_seconds) for n in before)
+        a = frame(word[-1].end)
+        b = min(frame(following.start) - int(VOICE_PIECE_SECONDS / PITCH_FRAME), len(track), len(levels))
+        voiced = [not np.isnan(track[f]) and levels[f] >= loud - VOICE_UNDER_WORD_DB for f in range(a, b)]
+        runs, f = [], 0
+        while f < len(voiced):
+            if not voiced[f]:
+                f += 1
+                continue
+            g = f
+            while g < len(voiced) and (voiced[g] or any(voiced[g:g + VOICE_BREAK_FRAMES])):
+                g += 1
+            if (g - f) * PITCH_FRAME >= VOICE_PIECE_SECONDS:
+                runs.append([a + f, a + g])
+            f = g
+        if sum(r[1] - r[0] for r in runs) * PITCH_FRAME < VOICE_FOUND_SECONDS:
+            out.extend(word)
+            continue
+        piece = int(VOICE_PIECE_SECONDS / PITCH_FRAME)
+        while len(runs) < len(sung):
+            longest = max(range(len(runs)), key=lambda r: runs[r][1] - runs[r][0])
+            r0, r1 = runs[longest]
+            if r1 - r0 < 2 * piece:
+                break
+            pitch = np.array(track[r0:r1], dtype=float)
+            change = [(abs(np.nanmedian(pitch[max(0, c - piece):c]) - np.nanmedian(pitch[c:c + piece])), c)
+                      for c in range(piece, r1 - r0 - piece + 1)]
+            cut = r0 + max(change)[1]
+            runs[longest:longest + 1] = [[r0, cut], [cut, r1]]
+        if len(runs) < len(sung):
+            out.extend(word)
+            continue
+        made = []
+        for k, (r0, r1) in enumerate(runs):
+            start, end = beat_at(r0), beat_at(r1)
+            if end <= start:
+                continue
+            pitch = int(round(np.nanmedian(np.array(track[r0:r1], dtype=float)))) - 48
+            text = sung[k].text.rstrip(" ") if k < len(sung) else "~"
+            made.append(Note(word[0].kind, start, end - start, pitch, text))
+        if len(made) < len(sung) or made[0].start < word[-1].end:
+            out.extend(word)
+            continue
+        made[-1].text = made[-1].text.rstrip(" ") + " "
+        out.extend(made)
     return out
 
 
@@ -1928,7 +2062,7 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
                 trim_line_end(line[-1][-1], voiced, gap_ms / 1000.0, beat_seconds)
     # the pitch of each note, once it is where it is sung
     if pitch_track is not None:
-        merged = give_back_held_notes(merged, pitch_track, gap_ms / 1000.0, beat_seconds)
+        merged = give_back_held_notes(merged, pitch_track, gap_ms / 1000.0, beat_seconds, levels)
         merged = start_with_voice(merged, pitch_track, gap_ms / 1000.0, beat_seconds)
         sung_pitches(merged, pitch_track, gap_ms / 1000.0, beat_seconds)
         fold_octaves(merged)
@@ -1938,6 +2072,8 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         number_on_its_hold(merged)
         merged = move_silent_syllables(merged, pitch_track, levels, gap_ms / 1000.0, beat_seconds)
         merged = word_on_the_hold(merged, levels, gap_ms / 1000.0, beat_seconds)
+        merged = syllable_after_its_pause(merged, beat_seconds)  # holds the rules above dropped open the pause
+        merged = squeezed_word_on_its_voice(merged, pitch_track, levels, gap_ms / 1000.0, beat_seconds)
     if lyric_lines:
         lines = lines_like_lyrics(merged, lyric_lines)
     else:
