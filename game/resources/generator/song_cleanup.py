@@ -206,6 +206,25 @@ def join_split_words(notes, known):
         i += 1
 
 
+def join_words_like_lyrics(notes, lyric_lines):
+    """Sung words that are one word of the lyrics at that place ("Lléva me"
+    where the lyrics say "Llévame") are one word again, also where each
+    piece is a word of the lyrics somewhere else."""
+    import difflib
+    ws = words(notes)
+    sung = [Normalize(word_text(w)) for w in ws]
+    lyric = [Normalize(w) for line in lyric_lines for w in line.split()]
+    joins = []
+    matcher = difflib.SequenceMatcher(None, sung, lyric, autojunk=False)
+    for tag, a1, a2, b1, b2 in matcher.get_opcodes():
+        if tag == "replace" and b2 - b1 == 1 and a2 - a1 > 1 and \
+                "".join(sung[a1:a2]) == lyric[b1]:
+            joins.append((a1, a2))
+    for a1, a2 in joins:
+        for w in ws[a1:a2 - 1]:
+            w[-1].text = w[-1].text.rstrip(" ")
+
+
 def snap_words(notes, onsets, gap, beat_seconds):
     """Moves the start of each word to the nearest vocal onset (seconds)."""
     if not onsets:
@@ -2029,7 +2048,8 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         known = [w for line in lyric_lines for w in line.split()]
     else:
         known = ["".join(c for c, _ in word) for word in letters or []]
-    join_split_words(notes, {Normalize(w) for w in known})
+    known = {Normalize(w) for w in known}
+    join_split_words(notes, known)
     fold_octaves(notes)
     merged = []
     for group in syllables(notes):
@@ -2074,6 +2094,9 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         merged = word_on_the_hold(merged, levels, gap_ms / 1000.0, beat_seconds)
         merged = syllable_after_its_pause(merged, beat_seconds)  # holds the rules above dropped open the pause
         merged = squeezed_word_on_its_voice(merged, pitch_track, levels, gap_ms / 1000.0, beat_seconds)
+    # moving syllables can leave a word end inside a word ("Lléva~ / me")
+    if lyric_lines:
+        join_words_like_lyrics(merged, lyric_lines)
     if lyric_lines:
         lines = lines_like_lyrics(merged, lyric_lines)
     else:
