@@ -485,13 +485,13 @@ def clean_up_song(txt, vocals, lyrics=None, char_times=None):
         lyric_lines = lyrics_hook.read_lyrics(lyrics)
     levels = song_cleanup.vocal_levels(vocals) if vocals else []
     voiced = song_cleanup.vocal_activity(vocals, levels) if vocals else []
-    pitch_track = song_cleanup.vocal_pitch(vocals) if vocals else None
+    pitch_track, doubtful = song_cleanup.vocal_pitch(vocals) if vocals else (None, None)
     if pitch_track is None:
         track = pitch_track_file(os.path.dirname(txt))
         pitch_track = song_cleanup.read_pitch_track(track) if track else None
     centre = song_cleanup.centre_levels(vocals) if vocals else None
     if pitch_track is not None:
-        song_cleanup.write_pitch_file(os.path.splitext(txt)[0] + ".pitch", pitch_track)
+        song_cleanup.write_pitch_file(os.path.splitext(txt)[0] + ".pitch", pitch_track, doubtful)
     split = song_cleanup.syllable_splitter(song_language(txt) or "")
     letters = None
     if char_times and os.path.exists(char_times):

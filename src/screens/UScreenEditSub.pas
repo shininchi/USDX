@@ -317,6 +317,7 @@ type
       LastY:                   Integer;
       Xmouse:                  Integer;
       VoicePitch:              array of single; // sung pitch (MIDI) every 10 ms, 0 = silence
+      VoiceDoubtful:           array of boolean; // the pitch of that frame may be wrong
       HideNotes:               boolean;         // only the sung pitch is seen (H)
       ResizeNoteLeft:          boolean;
       ResizeNoteRight:         boolean;
@@ -5486,7 +5487,8 @@ end;
 
 // the generator leaves next to the song the pitch it heard in the separated
 // voice, as "<song>.pitch": a header line, then one value every 10 ms,
-// the MIDI pitch times 10 (0 where nobody sings)
+// the MIDI pitch times 10 (0 where nobody sings,
+// negative where it is doubtful)
 // a median of 7 frames (70 ms) keeps the sung notes and slides but not the
 // wobble of vibrato and pitch errors, which made the line hard to read
 procedure TScreenEditSub.SmoothVoicePitch;
@@ -5530,6 +5532,7 @@ var
   I, Count: integer;
 begin
   SetLength(VoicePitch, 0);
+  SetLength(VoiceDoubtful, 0);
   FileName := CurrentSong.Path.Append(CurrentSong.FileName.SetExtension('.pitch'));
   if not FileName.IsFile then
     Exit;
@@ -5538,11 +5541,13 @@ begin
     try
       Lines.LoadFromFile(FileName.ToNative);
       SetLength(VoicePitch, Lines.Count);
+      SetLength(VoiceDoubtful, Lines.Count);
       Count := 0;
       for I := 0 to Lines.Count - 1 do
         if (Lines[I] <> '') and (Lines[I][1] <> '#') then
         begin
-          VoicePitch[Count] := StrToIntDef(Lines[I], 0) / 10;
+          VoicePitch[Count] := Abs(StrToIntDef(Lines[I], 0)) / 10;
+          VoiceDoubtful[Count] := Lines[I][1] = '-';
           Inc(Count);
         end;
       SetLength(VoicePitch, Count);
@@ -5558,7 +5563,8 @@ end;
 // the sung pitch of the current line, drawn where notes of that pitch would
 // be: a note sits on the curve when it has the pitch sung at its time. Each
 // stretch of voice goes in the octave closest to the notes under it, so one
-// the detector heard octaves off does not move the rest of the line
+// the detector heard octaves off does not move the rest of the line. Where
+// the pitch is doubtful the line is thin and faint
 procedure TScreenEditSub.DrawVoicePitch(X, YBaseNote, W, H: real; Track: integer);
 const
   NumLines = 10;
@@ -5644,6 +5650,7 @@ begin
       begin
         StretchEnd := I;
         while (StretchEnd < Last) and (VoicePitch[StretchEnd + 1] > 0) and
+          (VoiceDoubtful[StretchEnd + 1] = VoiceDoubtful[I]) and
           (Abs(VoicePitch[StretchEnd + 1] - VoicePitch[StretchEnd]) < MaxStep) do
           Inc(StretchEnd);
         Shift := StretchShift(I, StretchEnd);
@@ -5651,7 +5658,9 @@ begin
       end;
       PX := X + (FrameBeat(I) - FirstBeat) * BeatW;
       PY := YBaseNote - (VoicePitch[I] - 48 + Shift - BaseNote) * Space / 2;
-      if HasPrev then
+      if HasPrev and VoiceDoubtful[I] then
+        Renderer.DrawLine(PrevX, PrevY, PX, PY, 0, 2, 0.95, 0.35, 0.05, 0.45)
+      else if HasPrev then
         Renderer.DrawLine(PrevX, PrevY, PX, PY, 0, 4, 0.95, 0.35, 0.05, 0.9);
       PrevX := PX;
       PrevY := PY;

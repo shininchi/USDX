@@ -554,6 +554,8 @@ MIN_FITTED_SECONDS = 0.1  # syllables fitted into the end of the voice
 
 PITCH_CONFIDENCE = 0.5  # pitch track frames below this are not the voice
 PITCH_FRAME = 0.01      # seconds per frame of a pitch track
+VOICE_BAND = (80, 900)  # Hz: where the pitch the whole voice does not give is looked for
+STUCK_PITCH = 81        # MIDI: pyin gets stuck from here to its highest pitch
 MIN_STEADY_SECONDS = 0.12  # a steady pitch this long inside a note is a note of its own
 
 # Krumhansl's key profiles, to find the key of the song
@@ -564,25 +566,48 @@ KEY_MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3
 def vocal_pitch(vocals_wav):
     """The sung pitch (MIDI, NaN where none) of each 10 ms of the separated
     vocals, by pyin: against human charts it got more notes right than
-    UltraSinger's own pitch track. None if it cannot be had."""
+    UltraSinger's own pitch track. With the overtones of a rough voice it
+    hears none or gets stuck at its highest pitch (two thirds of Rock
+    suave): what a second pass over VOICE_BAND alone gives is taken there.
+    That is right less often (about half the time with a rough voice, 75%
+    for the rest of it), so it comes marked: (track, doubtful). (None, None)
+    if it cannot be had."""
     try:
         import librosa
         import numpy as np
+        import scipy.signal
         y, _ = librosa.load(vocals_wav, sr=16000, mono=True)
-        f0, voiced, _ = librosa.pyin(y, fmin=65, fmax=1000, sr=16000, frame_length=1024, hop_length=160)
-        return librosa.hz_to_midi(np.where(voiced, f0, np.nan))
+        band = scipy.signal.butter(4, VOICE_BAND, "bandpass", fs=16000, output="sos")
+        whole, filtered = [], []
+        for audio, track in ((y, whole), (scipy.signal.sosfiltfilt(band, y).astype(np.float32), filtered)):
+            f0, voiced, _ = librosa.pyin(audio, fmin=65, fmax=1000, sr=16000, frame_length=1024, hop_length=160)
+            track.append(librosa.hz_to_midi(np.where(voiced, f0, np.nan)))
+        return join_pitches(whole[0], filtered[0])
     except Exception as e:  # UltraSinger's track is used instead
         print("No vocal pitch: %s" % e, flush=True)
-        return None
+        return None, None
 
 
-def write_pitch_file(path, track):
+def join_pitches(whole, filtered):
+    """The pitch of the whole voice, with the filtered one where it has none
+    or is stuck, and which frames are the filtered one's (doubtful). A very
+    high pitch that both hear is sung."""
+    import numpy as np
+    stuck = (whole >= STUCK_PITCH) & ~(np.abs(whole - filtered) <= 1)
+    fill = np.isnan(whole) | stuck
+    track = np.where(fill, filtered, whole)
+    return track, fill & ~np.isnan(track)
+
+
+def write_pitch_file(path, track, doubtful=None):
     """Leaves the sung pitch next to the song for the editor to draw behind
     the notes: a header line, then the MIDI pitch times 10 every 10 ms, 0
-    where nobody sings."""
+    where nobody sings, negative where it is doubtful."""
     try:
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write("# sung pitch: MIDI x10 every 10 ms, 0 = silence\n")
+            f.write("# sung pitch: MIDI x10 every 10 ms, 0 = silence, negative = doubtful\n")
+            if doubtful is not None:
+                track = [-p if d else p for p, d in zip(track, doubtful)]
             f.write("\n".join("0" if math.isnan(p) else str(int(round(p * 10))) for p in track) + "\n")
     except Exception as e:  # the song works without it
         print("No pitch file: %s" % e, flush=True)
