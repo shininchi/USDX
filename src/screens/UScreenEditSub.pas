@@ -5556,21 +5556,59 @@ begin
 end;
 
 // the sung pitch of the current line, drawn where notes of that pitch would
-// be, in the octave closest to the line's notes: a note sits on the curve
-// when it has the pitch sung at its time
+// be: a note sits on the curve when it has the pitch sung at its time. Each
+// stretch of voice goes in the octave closest to the notes under it, so one
+// the detector heard octaves off does not move the rest of the line
 procedure TScreenEditSub.DrawVoicePitch(X, YBaseNote, W, H: real; Track: integer);
 const
   NumLines = 10;
+  MaxStep = 6; // semitones: a jump this big from one frame to the next is a new stretch
 var
   Len, Space, BeatW, FirstBeat, StartTime, EndTime: real;
-  ToneSum, VoiceSum, Shift: real;
-  First, Last, I, Voiced: integer;
+  Shift: real;
+  First, Last, I, StretchEnd: integer;
   PrevX, PrevY, PX, PY: real;
   HasPrev: boolean;
 
   function FrameBeat(Frame: integer): real;
   begin
     Result := (Frame / 100 - CurrentSong.GAP / 1000) * CurrentSong.BPM / 60;
+  end;
+
+  // the octaves to move the voice between two frames to be near its notes
+  function StretchShift(FromFrame, ToFrame: integer): real;
+  var
+    N, F: integer;
+    Overlap, Weight, ToneSum, LineSum, VoiceSum: real;
+  begin
+    Weight := 0;
+    ToneSum := 0;
+    LineSum := 0;
+    VoiceSum := 0;
+    for F := FromFrame to ToFrame do
+      VoiceSum := VoiceSum + VoicePitch[F] - 48;
+    with CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine] do
+    begin
+      for N := 0 to HighNote do
+      begin
+        LineSum := LineSum + Notes[N].Tone;
+        Overlap := Min(FrameBeat(ToFrame + 1), Notes[N].StartBeat + Notes[N].Duration) -
+          Max(FrameBeat(FromFrame), Notes[N].StartBeat);
+        if Overlap > 0 then
+        begin
+          ToneSum := ToneSum + Notes[N].Tone * Overlap;
+          Weight := Weight + Overlap;
+        end;
+      end;
+      // no note under it: the whole line tells
+      if Weight <= 0 then
+      begin
+        ToneSum := LineSum;
+        Weight := HighNote + 1;
+      end;
+    end;
+    // the charts write C3 as 0 (MIDI 48), in whatever octave suits the line
+    Result := 12 * Round((ToneSum / Weight - VoiceSum / (ToFrame - FromFrame + 1)) / 12);
   end;
 
 begin
@@ -5590,22 +5628,8 @@ begin
     if First > Last then
       Exit;
 
-    // the charts write C3 as 0 (MIDI 48), in whatever octave suits the line
-    ToneSum := 0;
-    for I := 0 to HighNote do
-      ToneSum := ToneSum + Notes[I].Tone;
-    VoiceSum := 0;
-    Voiced := 0;
-    for I := First to Last do
-      if VoicePitch[I] > 0 then
-      begin
-        VoiceSum := VoiceSum + VoicePitch[I] - 48;
-        Inc(Voiced);
-      end;
-    if Voiced = 0 then
-      Exit;
-    Shift := 12 * Round((ToneSum / (HighNote + 1) - VoiceSum / Voiced) / 12);
-
+    Shift := 0;
+    StretchEnd := First - 1;
     HasPrev := false;
     PrevX := 0;
     PrevY := 0;
@@ -5615,6 +5639,15 @@ begin
       begin
         HasPrev := false;
         Continue;
+      end;
+      if I > StretchEnd then
+      begin
+        StretchEnd := I;
+        while (StretchEnd < Last) and (VoicePitch[StretchEnd + 1] > 0) and
+          (Abs(VoicePitch[StretchEnd + 1] - VoicePitch[StretchEnd]) < MaxStep) do
+          Inc(StretchEnd);
+        Shift := StretchShift(I, StretchEnd);
+        HasPrev := false;
       end;
       PX := X + (FrameBeat(I) - FirstBeat) * BeatW;
       PY := YBaseNote - (VoicePitch[I] - 48 + Shift - BaseNote) * Space / 2;
