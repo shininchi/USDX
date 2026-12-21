@@ -108,6 +108,26 @@ def fold_octaves(notes):
             note.pitch = original[i] - 12 * round(sum(diffs) / len(diffs) / 12.0)
 
 
+FAR_SEMITONES = 15  # a note further than this from the rest of its line is an octave off
+
+
+def pull_far_octaves(line):
+    """Moves a note far from the other notes of its line to the octave
+    nearest them. The pitch tracker slips an octave or two on a line's last
+    notes ("po-der", "cre-cer", "ve-jez" two octaves up in En las calles de
+    Madrid), several in a row, which fold_octaves leaves, and rules after
+    it take pitches from the track again. The game scores any octave, so
+    this only puts the note where the singer sees it."""
+    original = [n.pitch for n in line]
+    for i, note in enumerate(line):
+        others = sorted(original[:i] + original[i + 1:])
+        if len(others) < 3:
+            continue
+        usual = others[len(others) // 2]
+        if abs(note.pitch - usual) > FAR_SEMITONES:
+            note.pitch -= 12 * round((note.pitch - usual) / 12.0)
+
+
 def syllables(notes):
     """Groups of a syllable note and the "~" notes that continue it."""
     groups = []
@@ -2114,6 +2134,9 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
         shown.extend(apart_backing_vocals(
             mark_backing_vocals(join_vowel_syllables(notes_of_line, beat_seconds, split)), beat_seconds))
     shown = [without_empty_notes(line) for line in shown]
+    if pitch_track is not None:
+        for line in shown:
+            pull_far_octaves(line)
     for line in shown:
         separate_notes(line, beat_seconds)
     apart_lines(shown, beat_seconds)
