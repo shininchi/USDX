@@ -2059,6 +2059,28 @@ def separate_notes(line, beat_seconds):
             following.length -= later
 
 
+MAX_JOINED_GAP = 0.1  # seconds between the notes joined
+
+
+def join_held_notes(line, beat_seconds):
+    """A syllable held on one pitch as one note: a "~" on the same pitch as
+    the note it follows only cuts it, and the human charts have none. Steps
+    of a semitone stay, short ones too: they are sung ("moveeeEeeeEeeer"),
+    and joining them got 4% of La salvación's pitch wrong."""
+    joined = []
+    for note in line:
+        last = joined[-1] if joined else None
+        if last and note.text.strip() == "~" and "F" not in (note.kind, last.kind) and \
+                note.pitch == last.pitch and (note.start - last.end) * beat_seconds < MAX_JOINED_GAP:
+            last.length = note.end - last.start
+            last.text = last.text.rstrip(" ") + note.text.strip("~")
+            if note.kind == "*":
+                last.kind = "*"
+        else:
+            joined.append(note)
+    return joined
+
+
 def trim_to_steady(notes, track, gap, beat_seconds):
     """Starts each note where the voice reaches its pitch and ends it where
     the voice leaves it: the slides into and out of a note are not that
@@ -2162,6 +2184,7 @@ def clean_up(body, bpm, gap_ms=0, onsets=None, lyric_lines=None, voiced=None, pi
     if pitch_track is not None:
         for line in shown:
             pull_far_octaves(line)
+    shown = [join_held_notes(line, beat_seconds) for line in shown]
     for line in shown:
         separate_notes(line, beat_seconds)
     apart_lines(shown, beat_seconds)
