@@ -401,12 +401,19 @@ begin
       SeriesTicks[Event.Player] := SDL_GetTicks;
     end;
     if Singing then
-      SingCommand(Event.Player, Event.Count)
+    begin
+      if not MicTapsMicsOnly then
+        SingCommand(Event.Player, Event.Count);
+    end
     else if Event.Count = 1 then
-      SingleTap(Event.Player)
+    begin
+      // the next song request is always allowed
+      if (not MicTapsMicsOnly) or (Display.CurrentScreen = @ScreenSong) then
+        SingleTap(Event.Player);
+    end
     else if Event.Count = 2 then
       VoiceListen(Event.Player)
-    else if (Event.Count = 3) and (Display.CurrentScreen = @ScreenSong) and
+    else if (Event.Count = 3) and (not MicTapsMicsOnly) and (Display.CurrentScreen = @ScreenSong) and
             (Display.NextScreen = nil) then
       // like Enter: sing the selected song
       Display.ParseInput(SDLK_RETURN, 0, true);
@@ -607,34 +614,34 @@ begin
   PX[6] := 23.5 + G; PY[6] := BAND_TOP;
   for I := 0 to 5 do
   begin
-    Renderer.DrawTriangle(L + PX[I], T + PY[I], L + PX[I + 1], T + PY[I + 1],
-      L + PX[I + 1], T + BAND_TOP + 0.5, 0, ColR, ColG, ColB, 1);
-    Renderer.DrawTriangle(L + PX[I], T + PY[I], L + PX[I + 1], T + BAND_TOP + 0.5,
-      L + PX[I], T + BAND_TOP + 0.5, 0, ColR, ColG, ColB, 1);
+    Renderer.DrawTriangle(L + PX[I] * Scale, T + PY[I] * Scale, L + PX[I + 1] * Scale, T + PY[I + 1] * Scale,
+      L + PX[I + 1] * Scale, T + (BAND_TOP + 0.5) * Scale, 0, ColR, ColG, ColB, 1);
+    Renderer.DrawTriangle(L + PX[I] * Scale, T + PY[I] * Scale, L + PX[I + 1] * Scale, T + (BAND_TOP + 0.5) * Scale,
+      L + PX[I] * Scale, T + (BAND_TOP + 0.5) * Scale, 0, ColR, ColG, ColB, 1);
   end;
   // balls on the tips
   for I := 0 to 2 do
-    DrawDisc(L + ZX[I * 2], T + ZY[I * 2] - 1, 2.2 + G, ColR, ColG, ColB);
+    DrawDisc(L + ZX[I * 2] * Scale, T + (ZY[I * 2] - 1) * Scale, (2.2 + G) * Scale, ColR, ColG, ColB);
   // band
   if BandDarker then
-    Renderer.DrawQuad(L - G, T + BAND_TOP - G, 0, 24 + 2 * G, BOTTOM - BAND_TOP + 2 * G,
+    Renderer.DrawQuad(L - G * Scale, T + (BAND_TOP - G) * Scale, 0, (24 + 2 * G) * Scale, (BOTTOM - BAND_TOP + 2 * G) * Scale,
       0.96, 0.62, 0.12, 1)
   else
-    Renderer.DrawQuad(L - G, T + BAND_TOP - G, 0, 24 + 2 * G, BOTTOM - BAND_TOP + 2 * G,
+    Renderer.DrawQuad(L - G * Scale, T + (BAND_TOP - G) * Scale, 0, (24 + 2 * G) * Scale, (BOTTOM - BAND_TOP + 2 * G) * Scale,
       ColR, ColG, ColB, 1);
 end;
 
-procedure DrawCrown(CX, Bottom: single);
+procedure DrawCrown(CX, Bottom: single; Scale: single);
 var
   L, T: single;
 begin
   Renderer.DepthTest := false;
-  L := CX - 12;
-  T := Bottom - 18;
-  DrawCrownShape(L, T, 1.6, 0.2, 0.12, 0.02, false);   // outline
-  DrawCrownShape(L, T, 0, 1.0, 0.80, 0.22, true);      // gold, the band more orange
+  L := CX - 12 * Scale;
+  T := Bottom - 18 * Scale;
+  DrawCrownShape(L, T, 1.6, Scale, 0.2, 0.12, 0.02, false);   // outline
+  DrawCrownShape(L, T, 0, Scale, 1.0, 0.80, 0.22, true);      // gold, the band more orange
   // shine on the upper part
-  Renderer.DrawQuad(L + 3, T + 11, 0, 18, 1, 1.0, 0.92, 0.6, 0.8);
+  Renderer.DrawQuad(L + 3 * Scale, T + 11 * Scale, 0, 18 * Scale, Scale, 1.0, 0.92, 0.6, 0.8);
 end;
 
 // offset of a name scrolling from its start to its end and starting over

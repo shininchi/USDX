@@ -35,7 +35,8 @@ unit UMicTaps;
  * (MicTapsProcess); the main thread reads the events (MicTapsPop).
  *
  * config.ini, section [MicTaps]:
- *   Enabled    On/Off
+ *   Enabled    On/Off/Mics; Mics: only taking and leaving the microphones
+ *              and the next song request
  *   Level      how loud a tap must be, 0..1 of the maximum (default 0.25)
  *}
 
@@ -60,11 +61,13 @@ type
 
 var
   MicTapsEnabled: boolean = true;
+  // the taps do not move through the screens, pause or leave a song
+  MicTapsMicsOnly: boolean = false;
   MicTapLevel:    single = 0.25;
 
 procedure MicTapsLoadConfig;
 // switches the taps on or off and saves it in config.ini
-procedure MicTapsSetEnabled(Enabled: boolean);
+procedure MicTapsSetEnabled(Enabled, MicsOnly: boolean);
 // audio thread: new samples of a player's microphone (signed 16 bit, mono)
 procedure MicTapsProcess(Player: integer; Samples: PSmallInt; Count, SampleRate: integer);
 // main thread: next event, false when there is none
@@ -172,10 +175,13 @@ end;
 procedure MicTapsLoadConfig;
 var
   IniFile: TMemIniFile;
+  Value: string;
 begin
   IniFile := TMemIniFile.Create(Ini.Filename.ToNative);
   try
-    MicTapsEnabled := not SameText(IniFile.ReadString('MicTaps', 'Enabled', 'On'), 'Off');
+    Value := IniFile.ReadString('MicTaps', 'Enabled', 'On');
+    MicTapsEnabled := not SameText(Value, 'Off');
+    MicTapsMicsOnly := SameText(Value, 'Mics');
     MicTapLevel := StrToFloatDef(IniFile.ReadString('MicTaps', 'Level', '0.25'), 0.25,
       DefaultFormatSettings);
   finally
@@ -185,14 +191,17 @@ begin
     MicTapLevel := 0.25;
 end;
 
-procedure MicTapsSetEnabled(Enabled: boolean);
+procedure MicTapsSetEnabled(Enabled, MicsOnly: boolean);
 var
   IniFile: TIniFile;
 begin
   MicTapsEnabled := Enabled;
+  MicTapsMicsOnly := Enabled and MicsOnly;
   IniFile := TIniFile.Create(Ini.Filename.ToNative);
   try
-    if Enabled then
+    if MicTapsMicsOnly then
+      IniFile.WriteString('MicTaps', 'Enabled', 'Mics')
+    else if Enabled then
       IniFile.WriteString('MicTaps', 'Enabled', 'On')
     else
       IniFile.WriteString('MicTaps', 'Enabled', 'Off');

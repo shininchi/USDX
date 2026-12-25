@@ -89,7 +89,7 @@ uses
   SysUtils;
 
 var
-  IMicTaps: array[0..1] of UTF8String;
+  IMicTaps: array[0..2] of UTF8String;
 
 type
   TGetTextFunc = function(var Param: integer; Offset: integer; Modify: boolean; OptText: PUtf8String): boolean;
@@ -272,8 +272,8 @@ procedure TScreenOptionsGame.Leave;
 begin
   Ini.Save;
   TestModeChanged;
-  if MicTapsEnabled <> (MicTapsOption = 1) then
-    MicTapsSetEnabled(MicTapsOption = 1);
+  if MicTapsOption <> Ord(MicTapsEnabled) + Ord(MicTapsEnabled and not MicTapsMicsOnly) then
+    MicTapsSetEnabled(MicTapsOption > 0, MicTapsOption = 1);
   ReloadAllScreens;
   ReloadSongMenu;
 
@@ -332,8 +332,9 @@ begin
   UpdateCalculatedSelectSlides(true);
   // taps on the microphones as commands (UMicTaps)
   IMicTaps[0] := Language.Translate('OPTION_VALUE_OFF');
-  IMicTaps[1] := Language.Translate('OPTION_VALUE_ON');
-  MicTapsOption := Ord(MicTapsEnabled);
+  IMicTaps[1] := Language.Translate('OPTION_VALUE_MICTAPS_MICS');
+  IMicTaps[2] := Language.Translate('OPTION_VALUE_MICTAPS_ALL');
+  MicTapsOption := Ord(MicTapsEnabled) + Ord(MicTapsEnabled and not MicTapsMicsOnly);
   AddSelectSlide('SING_OPTIONS_GAME_MICTAPS', MicTapsOption, IMicTaps);
 end;
 
