@@ -190,6 +190,7 @@ type
       procedure EaseScoreIn(PlayerNumber: integer; ScoreType: TScoreBarType);
 
       procedure DrawPlayerBars;
+      procedure DrawWinners;
 
       procedure DrawBar(BarType: TScoreBarType; PlayerNumber: integer; BarStartPosY: single; NewHeight: real);
 
@@ -224,6 +225,7 @@ uses
   UPlayerSlots,
   URatings,
   UGraphic,
+  UGraphicClasses,
   UHelp,
   ULanguage,
   ULog,
@@ -1171,6 +1173,46 @@ begin
   end;
 end;
 
+// a crown with a few golden stars on the rating of who won, or of everybody
+// tied; nobody alone, with 0 points or in a song left early
+procedure TScreenScore.DrawWinners;
+const
+  CROWN_W = 24;  // with scale 1
+var
+  I, Best: integer;
+  CX, Bottom, Scale, Size: single;
+begin
+  if (PlayersPlay < 2) or ScreenSing.LeftEarly or (BarGolden_EaseOut_Step < EaseOut_MaxSteps * 10) then
+    Exit;
+  Best := 0;
+  for I := 0 to PlayersPlay - 1 do
+    Best := Max(Best, Player[I].ScoreTotalInt);
+  if Best = 0 then
+    Exit;
+  for I := 0 to PlayersPlay - 1 do
+  begin
+    if (Player[I].ScoreTotalInt < Best) or (PlayerPositionMap[I].Position <= 0) or
+       not ((ScreenAct = PlayerPositionMap[I].Screen) or PlayerPositionMap[I].BothScreens) then
+      Continue;
+    // it sits on the face of the rating, a bit into it, and grows with it
+    with Theme.Score.StaticRatings[PlayerPositionMap[I].Position] do
+    begin
+      if (W = 0) or (H = 0) then
+        Continue;
+      Size := aPlayerScoreScreenRatings[I + 1].RateEaseValue;
+      CX := X + W / 2;
+      Scale := Size * 0.5 / CROWN_W;
+      Bottom := Y + H / 2 - Size * 0.4;
+    end;
+    DrawCrown(CX, Bottom, Scale);
+    // the stars of the golden notes, only a few to leave the crown in sight
+    if Random(30) = 0 then
+      GoldenRec.Spawn(CX + (Random - 0.5) * 34 * Scale, Bottom - Random * 24 * Scale,
+        ScreenAct, 16, 0, -1, GoldenNote, 0);
+  end;
+  GoldenRec.Draw;
+end;
+
 procedure TScreenScore.OnShow;
 var
   P: integer;  // player
@@ -1459,6 +1501,7 @@ begin
   end;
    //Draw Theme Objects
   DrawFG;
+  DrawWinners;
   Result := true;
 end;
 

@@ -58,6 +58,8 @@ procedure PlayerSlotsSongFinished;
 // after Ini.TestMode changed: in the test mode crowns and the song request
 // page go on as always, and leaving it brings back those from before
 procedure TestModeChanged;
+// the gold crown, centred at CX with its base at Bottom; 24 x 18 with Scale 1
+procedure DrawCrown(CX, Bottom: single; Scale: single = 1);
 
 implementation
 
@@ -582,7 +584,7 @@ end;
 { A gold crown with a dark outline: a band and three points ending in
   balls, the middle one higher. Shape in a 24 x 18 box, Grow makes it
   bigger all around (for the outline). }
-procedure DrawCrownShape(L, T, Grow: single; ColR, ColG, ColB: single; BandDarker: boolean);
+procedure DrawCrownShape(L, T, Grow, Scale: single; ColR, ColG, ColB: single; BandDarker: boolean);
 const
   // the zigzag of the top, left to right: tip, valley, tip, valley, tip
   ZX: array[0..4] of single = (2.5, 7.5, 12, 16.5, 21.5);
