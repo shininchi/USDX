@@ -588,16 +588,27 @@ function songDetail(song, primed, close) {
     cover,
     el('h2', { text: song.title }),
     el('div', { class: 'artist', text: song.artist }),
-    starsRow,
+    starsRow || listen ? el('div', { class: 'listen-row' }, starsRow, listen) : null,
     iconRow,
-    listen,
     tags,
     stats,
     el('h3', { text: t('top_scores') }),
     scores,
     row);
+  // a shade over the request button while there is more to scroll to
+  const updateMore = () => {
+    const sheet = node.closest('.sheet');
+    row.classList.toggle('more', !!sheet && sheet.scrollHeight - sheet.scrollTop - sheet.clientHeight > 8);
+  };
+  const sizes = new ResizeObserver(updateMore); // also once it is shown
+  sizes.observe(node);
+  document.addEventListener('scroll', updateMore, true);
+  window.addEventListener('resize', updateMore);
   const onClose = () => {
     open = false;
+    sizes.disconnect();
+    document.removeEventListener('scroll', updateMore, true);
+    window.removeEventListener('resize', updateMore);
     stopPreview();
     cover.querySelectorAll('video').forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); });
   };

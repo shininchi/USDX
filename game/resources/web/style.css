@@ -425,6 +425,7 @@ main { padding: 12px 14px 80px; }
   width: 100%;
   max-width: 560px;
   max-height: 92vh;
+  max-height: 92dvh; /* without what the bars of the browser cover */
   overflow: auto;
   background: var(--bg-2);
   border-radius: 18px 18px 0 0;
@@ -458,10 +459,10 @@ main { padding: 12px 14px 80px; }
   box-shadow: var(--shadow);
 }
 
-.detail .cover { max-width: 320px; margin: 0 auto 14px; border-radius: 14px; box-shadow: var(--shadow); }
+.detail .cover { max-width: min(320px, 34vh); max-width: min(320px, 34dvh); margin: 0 auto 14px; border-radius: 14px; box-shadow: var(--shadow); }
 .detail h2 { margin: 0; font-size: 20px; }
 .detail .artist { color: var(--muted); margin-bottom: 8px; }
-.detail .listen { margin: 4px 0 10px; }
+.detail .listen-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 4px 0 8px; }
 .song-icons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
 .song-icon {
   display: inline-flex;
@@ -486,14 +487,38 @@ main { padding: 12px 14px 80px; }
   transition: opacity .6s ease;
 }
 .cover-video.visible { opacity: 1; }
-.detail .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.detail .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .detail .stat { background: var(--bg-3); border-radius: 10px; padding: 8px; text-align: center; }
 .detail .stat strong { display: block; font-size: 18px; }
 .detail .stat span { font-size: 11px; color: var(--muted); }
 .detail h3 { font-size: 14px; color: var(--muted); margin: 14px 0 6px; }
 .detail .scores { display: grid; gap: 4px; }
 .detail .score { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }
-.detail .request-row { display: flex; gap: 8px; margin-top: 16px; }
+/* always in sight, the rest scrolls behind it */
+.detail .request-row {
+  display: flex;
+  gap: 8px;
+  position: sticky;
+  bottom: -16px; /* over the padding of the sheet */
+  z-index: 4;
+  margin: 8px -16px -16px;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+  background: var(--bg-2);
+  border-top: 1px solid var(--line);
+}
+.detail .request-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 44px;
+  background: linear-gradient(to top, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0));
+  opacity: 0;
+  transition: opacity .2s;
+  pointer-events: none;
+}
+.detail .request-row.more::before { opacity: 1; }
 .detail .request-row button { flex: 1; padding: 12px; }
 
 .form { display: grid; gap: 12px; }
