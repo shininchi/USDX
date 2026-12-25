@@ -36,7 +36,8 @@ interface
 uses
   UCommon,
   URenderer,
-  UThemes;
+  UThemes,
+  UGraphicClasses;
 
 //////////////////////////////////////////////////////////////
 //                        ATTENTION:                        //
@@ -146,6 +147,9 @@ type
       // current and previous call of draw
       TimePassed: Cardinal;
 
+      // the stars on the score of who leads, drawn over the scores
+      Stars: TEffectManager;
+
       // draws a popup by pointer
       procedure DrawPopUp(const PopUp: PScorePopUp);
 
@@ -154,6 +158,9 @@ type
 
       // draws a score by playerindex
       procedure DrawScore(const Index: integer);
+
+      // the name over the score; who leads gets it in gold, with some stars
+      procedure DrawPlayerName(const Index: integer; const Position: TScorePosition);
 
       // draws the rating bar by playerindex
       procedure DrawRatingBar(const Index: integer);
@@ -193,6 +200,7 @@ type
 
       // constructor just sets some standard settings
       constructor Create;
+      destructor Destroy; override;
 
       // adds a position to array and increases position count
       procedure AddPosition(const pPosition: PScorePosition);
@@ -248,6 +256,8 @@ constructor TSingScores.Create;
 begin
   inherited;
 
+  Stars := TEffectManager.Create;
+
   // clear popuplist pointers
   FirstPopUp := nil;
   LastPopUp  := nil;
@@ -278,6 +288,12 @@ begin
   Settings.RatingBar_BG_Tex   := nil;
   Settings.RatingBar_FG_Tex   := nil;
   Settings.RatingBar_Bar_Tex  := nil;
+end;
+
+destructor TSingScores.Destroy;
+begin
+  Stars.Free;
+  inherited;
 end;
 
 {**
@@ -734,6 +750,7 @@ begin
         DrawScore(I);
       end;
 
+    Stars.Draw;
   end; // eo visible
 
   TimePassed := CurTime;
@@ -1210,7 +1227,63 @@ begin
       ScoreStr := '0' + ScoreStr;
 
     PrintText(ScoreStr);
+
+    DrawPlayerName(Index, Position);
   end; // eo player has position
+end;
+
+procedure TSingScores.DrawPlayerName(const Index: integer; const Position: TScorePosition);
+const
+  NAME_SIZE = 18;
+  MIN_SIZE  = 11;
+var
+  Name: UTF8String;
+  Best, I, Size: integer;
+  X, Y, W: single;
+  Leading: boolean;
+begin
+  if Index > High(Player) then
+    Exit;
+  Name := Trim(Player[Index].Name);
+
+  // everybody tied leads; nobody alone or while all have 0 points
+  Best := 0;
+  for I := 0 to PlayerCount - 1 do
+    Best := Max(Best, Players[I].ScoreDisplayed);
+  Leading := (PlayerCount > 1) and (Best > 0) and (Players[Index].ScoreDisplayed = Best);
+
+  SetFontFamily(Position.TextFont);
+  SetFontStyle(ftBold);
+  SetFontItalic(false);
+  SetFontReflection(false, 0);
+  // smaller when it is wider than the score
+  Size := NAME_SIZE;
+  SetFontSize(Size);
+  W := TextWidth(Name);
+  while (W > Position.BGW) and (Size > MIN_SIZE) do
+  begin
+    Dec(Size);
+    SetFontSize(Size);
+    W := TextWidth(Name);
+  end;
+  X := Position.BGX + (Position.BGW - W) / 2;
+  Y := Position.BGY - Size - 5;
+
+  // a shadow, to read it over any video
+  SetFontColor(0, 0, 0, 0.8);
+  SetFontPos(X + 1, Y + 1);
+  PrintText(Name);
+  if Leading then
+    SetFontColor(1, 0.82, 0.25, 1)
+  else
+    SetFontColor(1, 1, 1, 1);
+  SetFontPos(X, Y);
+  PrintText(Name);
+  SetFontColor(1, 1, 1, 1);
+
+  if Leading and (Random(20) = 0) then
+    Stars.Spawn(Position.BGX + Random * Position.BGW, Position.BGY + Random * Position.BGH,
+      ScreenAct, 16, 0, -1, GoldenNote, 0);
 end;
 
 
