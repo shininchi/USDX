@@ -1044,8 +1044,16 @@ async function refreshQueue() {
   }
 }
 
+let tabLayer = null; // going back from another tab returns to the songs
+
 function setTab(tab) {
   state.tab = tab;
+  if (tab === 'songs') {
+    dropLayer(tabLayer);
+    tabLayer = null;
+  } else if (!tabLayer) {
+    tabLayer = openLayer(() => setTab('songs'));
+  }
   $('tabSongs').classList.toggle('active', tab === 'songs');
   $('tabQueue').classList.toggle('active', tab === 'queue');
   $('tabRecords').classList.toggle('active', tab === 'records');

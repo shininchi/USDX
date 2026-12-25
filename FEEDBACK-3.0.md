@@ -23,7 +23,7 @@ Hecho el 25-12 (`ScreenSing.LeftEarly`), instalado y probado con puntuaciones si
 - [x] Efecto de nota dorada en quien va liderando, o en varios si empatan; nadie si todos tienen 0.
 
 ## 5. Gestos con permisos
-Hecho el 25-12 y probado en una copia aislada con golpes simulados; pendiente de instalar. Sustituye al modo provisional `Enabled=Mics`, que al instalar equivale a: siguiente petición para todos y lo demás para nadie.
+Hecho el 25-12 y probado en una copia aislada con golpes simulados; instalado el 25-12. Sustituye al modo provisional `Enabled=Mics`, que equivale a: siguiente petición para todos y lo demás para nadie.
 
 - [x] Con los gestos activados, cada acción con Nadie / Solo admin / Todos:
   - [x] Navegación (1 golpe: entrar en la opción seleccionada)
@@ -46,7 +46,7 @@ Decidido:
 ## 6. Audio del cancionero en iPhone
 - [ ] «Escuchar» suena en iPhone.
 
-Causa probable, sin comprobar: el audio arranca silenciado y se activa después, ya fuera del toque, y Safari puede bloquearlo. El modo No molestar no influiría. Falta probar con un iPhone.
+Causa probable, sin comprobar: el audio arranca silenciado y se activa después, ya fuera del toque, y Safari puede bloquearlo. El modo No molestar no influiría. Falta probar con un iPhone. Hay una página de prueba para enviar a quien tenga uno: `generator-lab/prueba-audio-iphone/`.
 
 ## 7. Micros inalámbricos de SingStar
 - [ ] Medir retraso, volumen y cortes frente a los de cable.
@@ -112,3 +112,8 @@ Mide el esfuerzo de cantar, no los puntos que se sacan: apenas se relaciona con 
 - [x] Corregidas 9 notas con el tono equivocado (casi todas a un tercio de la frecuencia real, un error del medidor de tono) y quitada una nota sobre silencio. Copia en `generator-lab/backup-2026-12-25-boca`.
 - [ ] Confirmar al cantarla que ese era el fallo.
 - [ ] Generador: detectar ese error de tono en las demás canciones, comprobando los armónicos.
+
+## 10. Gesto de atrás en el Cancionero
+- [x] Atrás (deslizar desde el borde o el botón del móvil) cierra la ficha u otra ventana abierta en vez de salir. Desde Logros y En cola vuelve a Canciones. Probado en el navegador del Mac.
+- [x] Instalado el 25-12.
+- [x] Probado en un móvil.

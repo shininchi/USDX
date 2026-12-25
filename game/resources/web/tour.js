@@ -82,7 +82,7 @@ function startTour() {
   const card = el('div', { class: 'tour-card', role: 'dialog', 'aria-modal': 'true' });
   const layer = el('div', { class: 'tour-layer' }, spot, card);
   document.body.append(layer);
-  tour = { index: 0, layer, spot, card };
+  tour = { index: 0, layer, spot, card, back: openLayer(endTour) };
   const onKey = e => { if (e.key === 'Escape') endTour(); };
   const onMove = () => placeTour();
   tour.cleanup = () => {
@@ -99,6 +99,7 @@ function startTour() {
 function endTour() {
   if (!tour) return;
   tour.cleanup();
+  dropLayer(tour.back);
   tour.layer.remove();
   tour = null;
   storageSet(TOUR_KEY, 'done');

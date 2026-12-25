@@ -262,9 +262,59 @@ function toast(message, kind = '') {
   toastTimer = setTimeout(() => node.remove(), 3500);
 }
 
+// Whatever opens over the song list (a sheet, the guide, another tab) is a
+// layer with its own step in the browser history, so that going back (the
+// swipe from the edge, the button of the phone) closes the layer on top
+// instead of leaving the page.
+const layers = [];
+let layerSteps = (history.state && history.state.layer) || 0; // more than none after a reload
+let layersMoving = false; // our own history.go is on its way
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+function syncLayers() {
+  if (layersMoving) return;
+  while (layerSteps < layers.length) history.pushState({ layer: ++layerSteps }, '');
+  if (layerSteps > layers.length) {
+    layersMoving = true;
+    history.go(layers.length - layerSteps);
+  }
+}
+
+// close() is called when the user goes back
+function openLayer(close) {
+  const layer = { close };
+  layers.push(layer);
+  syncLayers();
+  return layer;
+}
+
+// for a layer closed in any other way
+function dropLayer(layer) {
+  const index = layers.indexOf(layer);
+  if (index < 0) return;
+  layers.splice(index, 1);
+  setTimeout(syncLayers); // a layer opened right after takes over its step
+}
+
+window.addEventListener('popstate', () => {
+  layerSteps = (history.state && history.state.layer) || 0;
+  if (layersMoving) layersMoving = false;
+  else while (layers.length > layerSteps) layers.pop().close();
+  syncLayers();
+});
+syncLayers();
+
 function openSheet(content, onClose) {
   const backdrop = el('div', { class: 'backdrop' });
-  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); if (onClose) onClose(); };
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    dropLayer(layer);
+    backdrop.remove();
+    document.removeEventListener('keydown', onKey);
+    if (onClose) onClose();
+  };
   const onKey = e => { if (e.key === 'Escape') close(); };
   const sheet = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
     el('button', { class: 'close', 'aria-label': 'Cerrar', text: '✕', onclick: close }),
@@ -273,6 +323,7 @@ function openSheet(content, onClose) {
   backdrop.addEventListener('click', e => { if (e.target === backdrop) close(); });
   document.addEventListener('keydown', onKey);
   document.body.append(backdrop);
+  const layer = openLayer(close);
   return close;
 }
 
