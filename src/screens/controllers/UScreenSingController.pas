@@ -118,6 +118,8 @@ type
 
     //the song was sung to the end
     SungToEnd: boolean;
+    //the players left while there still were notes that score
+    LeftEarly: boolean;
 
     // some settings to be set by plugins
     Settings: record
@@ -183,6 +185,8 @@ type
     procedure AutoSaveScore;
 
     procedure Finish; virtual;
+    // notes that score are still to come, in a medley also in its next songs
+    function ScoredNotesLeft: boolean;
     procedure Pause; // toggle pause
     procedure UpdateMedleyStats(medley_end: boolean);
     procedure OnSentenceEnd(Track: integer; SentenceIndex: cardinal);     // for linebonus + singbar
@@ -542,6 +546,9 @@ begin
       begin
         // record sound hack:
         //Sound[0].BufferLong
+        if not FadeOut then
+          LeftEarly := ScoredNotesLeft;
+
         if ScreenSong.Mode = smMedley then
           PlaylistMedley.NumMedleySongs := PlaylistMedley.CurrentMedleySong;
 
@@ -709,6 +716,7 @@ begin
 
   //the song was sung to the end
   SungToEnd := false;
+  LeftEarly := false;
 
   ClearSettings;
   Party.CallBeforeSing;
@@ -1617,6 +1625,22 @@ end;
 function TScreenSingController.FinishedMusic: boolean;
 begin
   Result := AudioPlayback.Finished;
+end;
+
+function TScreenSingController.ScoredNotesLeft: boolean;
+var
+  T, LastBeat: integer;
+begin
+  Result := (ScreenSong.Mode = smMedley) and
+    (PlaylistMedley.CurrentMedleySong < PlaylistMedley.NumMedleySongs);
+  if Result then
+    Exit;
+  LastBeat := 0;
+  for T := Low(CurrentSong.Tracks) to Min(PlayersPlay - 1, High(CurrentSong.Tracks)) do
+    LastBeat := Max(LastBeat, CurrentSong.Tracks[T].HighestScoredBeat);
+  if ScreenSong.Mode = smMedley then
+    LastBeat := Min(LastBeat, CurrentSong.Medley.EndBeat);
+  Result := LyricsState.GetCurrentTime() < GetTimeFromBeat(LastBeat);
 end;
 
 procedure TScreenSingController.Finish;

@@ -1190,9 +1190,15 @@ begin
 
   inherited;
 
-  // the crown of the song selection, and the ratings each player got
-  PlayerSlotsSongFinished;
-  RecordRatings;
+  // the crown of the song selection, and the ratings each player got; a song
+  // left with notes to sing changes nothing
+  if ScreenSing.LeftEarly then
+    Log.LogStatus('Song left early: no crown, streaks or ratings', 'ScreenScore')
+  else
+  begin
+    PlayerSlotsSongFinished;
+    RecordRatings;
+  end;
 
   // intially show total score
   CurrentRound := Length(PlaylistMedley.Stats)-1;
