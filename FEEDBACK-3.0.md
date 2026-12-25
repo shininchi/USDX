@@ -117,3 +117,7 @@ Mide el esfuerzo de cantar, no los puntos que se sacan: apenas se relaciona con 
 - [x] Atrás (deslizar desde el borde o el botón del móvil) cierra la ficha u otra ventana abierta en vez de salir. Desde Logros y En cola vuelve a Canciones. Probado en el navegador del Mac.
 - [x] Instalado el 25-12.
 - [x] Probado en un móvil.
+
+## 11. Micros liberados que vuelven asignados
+- [x] El nombre de cada micro se guarda al cogerlo o soltarlo; antes solo se guardaba desde la pantalla de nombres y al reabrir el juego volvían los antiguos. Reproducido y corregido en una copia aislada el 25-12.
+- [x] Instalado el 25-12.

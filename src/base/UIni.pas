@@ -301,6 +301,7 @@ type
       procedure Load();
       procedure Save();
       procedure SaveNames;
+      procedure SaveName(Player: integer); // only the name of one player
       function ReloadNames: boolean;
       procedure SaveLevel;
       procedure SavePlayerColors;
@@ -2187,6 +2188,17 @@ begin
   end;
 end;
 
+procedure TIni.SaveName(Player: integer);
+var
+  IniFile: TIniFile;
+begin
+  IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveName');
+  try
+    IniFile.WriteString('Name', 'P' + IntToStr(Player+1), Name[Player]);
+  finally
+    IniFile.Free;
+  end;
+end;
 
 function TIni.ReloadNames: boolean;
 var

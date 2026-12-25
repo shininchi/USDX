@@ -665,7 +665,12 @@ end;
 
 procedure SetName(Player: integer; const Name: UTF8String);
 begin
-  Ini.Name[Player] := Name;
+  if Ini.Name[Player] <> Name then
+  begin
+    Ini.Name[Player] := Name;
+    // or the old name would be back the next time the game starts
+    Ini.SaveName(Player);
+  end;
   if Player <= High(UNote.Player) then
     UNote.Player[Player].Name := Name;
 end;
