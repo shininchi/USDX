@@ -5563,7 +5563,9 @@ end;
 // the sung pitch of the current line, drawn where notes of that pitch would
 // be: a note sits on the curve when it has the pitch sung at its time. Each
 // stretch of voice goes in the octave closest to the notes under it, so one
-// the detector heard octaves off does not move the rest of the line. Where
+// the detector heard octaves off does not move the rest of the line. One with
+// no note under it goes with the rest of the voice in the line, so it stays in
+// its place when its note is moved away. Where
 // the pitch is doubtful the line is thin and faint
 procedure TScreenEditSub.DrawVoicePitch(X, YBaseNote, W, H: real; Track: integer);
 const
@@ -5571,21 +5573,33 @@ const
   MaxStep = 6; // semitones: a jump this big from one frame to the next is a new stretch
 var
   Len, Space, BeatW, FirstBeat, StartTime, EndTime: real;
-  Shift: real;
+  Shift, LineShift: real;
   First, Last, I, StretchEnd: integer;
   PrevX, PrevY, PX, PY: real;
-  HasPrev: boolean;
+  HasPrev, HasLineShift: boolean;
+  Weight: real;
 
   function FrameBeat(Frame: integer): real;
   begin
     Result := (Frame / 100 - CurrentSong.GAP / 1000) * CurrentSong.BPM / 60;
   end;
 
-  // the octaves to move the voice between two frames to be near its notes
-  function StretchShift(FromFrame, ToFrame: integer): real;
+  // the last frame of the stretch of voice that starts at a frame
+  function FindStretchEnd(FromFrame: integer): integer;
+  begin
+    Result := FromFrame;
+    while (Result < Last) and (VoicePitch[Result + 1] > 0) and
+      (VoiceDoubtful[Result + 1] = VoiceDoubtful[FromFrame]) and
+      (Abs(VoicePitch[Result + 1] - VoicePitch[Result]) < MaxStep) do
+      Inc(Result);
+  end;
+
+  // the octaves to move the voice between two frames to be near its notes;
+  // Weight is how long it has notes under it, 0 = none
+  function StretchShift(FromFrame, ToFrame: integer; out Weight: real): real;
   var
     N, F: integer;
-    Overlap, Weight, ToneSum, LineSum, VoiceSum: real;
+    Overlap, Count, ToneSum, LineSum, VoiceSum: real;
   begin
     Weight := 0;
     ToneSum := 0;
@@ -5606,15 +5620,46 @@ var
           Weight := Weight + Overlap;
         end;
       end;
-      // no note under it: the whole line tells
+      // no note under it: the average of the line tells
+      Count := Weight;
       if Weight <= 0 then
       begin
         ToneSum := LineSum;
-        Weight := HighNote + 1;
+        Count := HighNote + 1;
       end;
     end;
     // the charts write C3 as 0 (MIDI 48), in whatever octave suits the line
-    Result := 12 * Round((ToneSum / Weight - VoiceSum / (ToFrame - FromFrame + 1)) / 12);
+    Result := 12 * Round((ToneSum / Count - VoiceSum / (ToFrame - FromFrame + 1)) / 12);
+  end;
+
+  // where most of the voice with notes under it goes; false = there is none
+  function FindLineShift(out LineShift: real): boolean;
+  var
+    Votes: array[-12..12] of real;
+    F, ToFrame, Octave, Best: integer;
+    Weight: real;
+  begin
+    for Octave := System.Low(Votes) to System.High(Votes) do
+      Votes[Octave] := 0;
+    F := First;
+    while F <= Last do
+    begin
+      ToFrame := F;
+      if VoicePitch[F] > 0 then
+      begin
+        ToFrame := FindStretchEnd(F);
+        Octave := Round(StretchShift(F, ToFrame, Weight) / 12);
+        if (Weight > 0) and (Octave >= System.Low(Votes)) and (Octave <= System.High(Votes)) then
+          Votes[Octave] := Votes[Octave] + Weight;
+      end;
+      F := ToFrame + 1;
+    end;
+    Best := 0;
+    for Octave := System.Low(Votes) to System.High(Votes) do
+      if Votes[Octave] > Votes[Best] then
+        Best := Octave;
+    LineShift := 12 * Best;
+    Result := Votes[Best] > 0;
   end;
 
 begin
@@ -5634,6 +5679,7 @@ begin
     if First > Last then
       Exit;
 
+    HasLineShift := FindLineShift(LineShift);
     Shift := 0;
     StretchEnd := First - 1;
     HasPrev := false;
@@ -5648,12 +5694,10 @@ begin
       end;
       if I > StretchEnd then
       begin
-        StretchEnd := I;
-        while (StretchEnd < Last) and (VoicePitch[StretchEnd + 1] > 0) and
-          (VoiceDoubtful[StretchEnd + 1] = VoiceDoubtful[I]) and
-          (Abs(VoicePitch[StretchEnd + 1] - VoicePitch[StretchEnd]) < MaxStep) do
-          Inc(StretchEnd);
-        Shift := StretchShift(I, StretchEnd);
+        StretchEnd := FindStretchEnd(I);
+        Shift := StretchShift(I, StretchEnd, Weight);
+        if (Weight <= 0) and HasLineShift then
+          Shift := LineShift;
         HasPrev := false;
       end;
       PX := X + (FrameBeat(I) - FirstBeat) * BeatW;

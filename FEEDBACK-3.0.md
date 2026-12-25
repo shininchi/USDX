@@ -121,3 +121,8 @@ Mide el esfuerzo de cantar, no los puntos que se sacan: apenas se relaciona con 
 ## 11. Micros liberados que vuelven asignados
 - [x] El nombre de cada micro se guarda al cogerlo o soltarlo; antes solo se guardaba desde la pantalla de nombres y al reabrir el juego volvían los antiguos. Reproducido y corregido en una copia aislada el 25-12.
 - [x] Instalado el 25-12.
+
+## 12. Línea naranja del editor
+- [x] La voz sin nota debajo se dibuja en la octava del resto de la línea; antes saltaba una octava al apartar su nota. Probado con «La boca del lobo» en una copia aislada el 25-12.
+- [x] Los rótulos de volumen del editor ya caben en su hueco.
+- [x] Instalado el 25-12.
