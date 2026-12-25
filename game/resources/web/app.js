@@ -843,7 +843,8 @@ async function refreshRecords() {
     crownIcon(),
     el('div', {},
       el('div', { class: 'record-name', text: t('best_streak') }),
-      el('div', { class: 'summary', text: data.bestStreak ? t('streak_songs', data.bestStreak) : t('streak_none') })),
+      el('div', { class: 'summary', text: data.bestStreak ? t('streak_songs', data.bestStreak) : t('streak_none') }),
+      data.sessionWins ? el('div', { class: 'record-session', text: t('wins_session', data.sessionWins) }) : null),
     data.bestStreak ? el('div', { class: 'record-count', text: `×${data.bestStreak}` }) : null);
   if (!data.bestStreak) streak.classList.add('none');
   // replaceChildren would print a missing crown as "null"

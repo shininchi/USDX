@@ -210,6 +210,8 @@ begin
         if HasName(I) then
         begin
           RecordStreak(Key, Streak);
+          if SongRequests <> nil then
+            SongRequests.AddSessionWin(Key);
           Crowns.Values[Key] := IntToStr(Streak);
         end;
       end;

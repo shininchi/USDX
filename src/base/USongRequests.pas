@@ -183,13 +183,14 @@ type
       fDirty:         boolean;
       fTestMode:      boolean;
       // this session's lists from before the test mode
-      fKeptRatings, fKeptCrowns, fKeptChickens: TStringList;
+      fKeptRatings, fKeptCrowns, fKeptChickens, fKeptWins: TStringList;
       fVersion:       integer; // grows with every change of the state
       fGameNick:      UTF8String; // shown for requests added in the game
       fIconFiles:     TStringList; // song icon name = file of the current skin
       fSessionRatings: TStringList; // player = rating counts of this session, comma separated
       fCrowns:        TStringList; // player = songs won in a row, for who holds the crown
       fSessionChickens: TStringList; // player = microphones left with the crown on, this session
+      fSessionWins:   TStringList; // player = songs won, this session
       fIconTicks:     integer;
       fLastSave:      TDateTime;
 
@@ -352,6 +353,7 @@ type
       // shown with the all-time counts in the guest's achievements
       procedure AddSessionRating(const Player: UTF8String; Rating: integer);
       procedure AddSessionChicken(const Player: UTF8String);
+      procedure AddSessionWin(const Player: UTF8String);
       function RecordsJSON(const UserId: UTF8String): UTF8String;
       // who won the last song (player=streak), from the score screen
       procedure SetCrowns(List: TStrings);
@@ -916,6 +918,18 @@ begin
   end;
 end;
 
+procedure TSongRequests.AddSessionWin(const Player: UTF8String);
+begin
+  if Trim(Player) = '' then
+    Exit;
+  fLock.Enter;
+  try
+    fSessionWins.Values[Trim(Player)] := IntToStr(StrToIntDef(fSessionWins.Values[Trim(Player)], 0) + 1);
+  finally
+    fLock.Leave;
+  end;
+end;
+
 function TSongRequests.RecordsJSON(const UserId: UTF8String): UTF8String;
 var
   Root: TJSONObject;
@@ -924,13 +938,14 @@ var
   Nick: UTF8String;
   Session: TStringList;
   Total: TRatingCounts;
-  I, Crown, BestStreak, Chickens, SessionChickens: integer;
+  I, Crown, BestStreak, Chickens, SessionChickens, SessionWins: integer;
 begin
   Nick := '';
   Crown := 0;
   BestStreak := 0;
   Chickens := 0;
   SessionChickens := 0;
+  SessionWins := 0;
   Session := TStringList.Create;
   Root := TJSONObject.Create;
   try
@@ -944,6 +959,7 @@ begin
         Session.CommaText := fSessionRatings.Values[Nick];
         Crown := StrToIntDef(fCrowns.Values[Nick], 0);
         SessionChickens := StrToIntDef(fSessionChickens.Values[Nick], 0);
+        SessionWins := StrToIntDef(fSessionWins.Values[Nick], 0);
       end;
     finally
       fLock.Leave;
@@ -966,6 +982,7 @@ begin
     Root.Add('ratings', List);
     Root.Add('crown', Crown);           // songs won in a row now, 0 = no crown
     Root.Add('bestStreak', BestStreak);
+    Root.Add('sessionWins', SessionWins); // songs won in this session
     Root.Add('chicken', TJSONObject.Create(['total', Chickens, 'session', SessionChickens]));
     Result := Root.AsJSON;
   finally
@@ -1055,9 +1072,12 @@ begin
   fCrowns.CaseSensitive := false;
   fSessionChickens := TStringList.Create;
   fSessionChickens.CaseSensitive := false;
+  fSessionWins := TStringList.Create;
+  fSessionWins.CaseSensitive := false;
   fKeptRatings := TStringList.Create;
   fKeptCrowns := TStringList.Create;
   fKeptChickens := TStringList.Create;
+  fKeptWins := TStringList.Create;
   fClipJobs := TStringList.Create;
   fClipFailed := TStringList.Create;
   fClipEvent := TEvent.Create(nil, false, false, '');
@@ -1100,9 +1120,11 @@ begin
   fSessionRatings.Free;
   fCrowns.Free;
   fSessionChickens.Free;
+  fSessionWins.Free;
   fKeptRatings.Free;
   fKeptCrowns.Free;
   fKeptChickens.Free;
+  fKeptWins.Free;
   if fDirty then
     SaveState;
   fQueue.Free;
@@ -1421,12 +1443,14 @@ begin
       fKeptRatings.Assign(fSessionRatings);
       fKeptCrowns.Assign(fCrowns);
       fKeptChickens.Assign(fSessionChickens);
+      fKeptWins.Assign(fSessionWins);
     end
     else
     begin
       fSessionRatings.Assign(fKeptRatings);
       fCrowns.Assign(fKeptCrowns);
       fSessionChickens.Assign(fKeptChickens);
+      fSessionWins.Assign(fKeptWins);
       fQueue.Clear;
       fUsers.Clear;
       fBlockedIPs.Clear;
