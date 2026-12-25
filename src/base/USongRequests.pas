@@ -240,6 +240,7 @@ type
 
       // admin login protection
       fAdminSessions: TStringList; // session tokens
+      fAdminUsers:    TStringList; // ids of the guests who logged in, kept until the PIN changes
       fFailedLogins:  TStringList; // ip = count;unix time of first failure
 
       function NextClipJob(out Target, Video: UTF8String; out Start: double): boolean;
@@ -304,7 +305,7 @@ type
       function VideoClip(Id: integer; out Status: integer): UTF8String;
 
       // admin API
-      function AdminLogin(const IP, Pin: UTF8String; out Token: UTF8String): UTF8String;
+      function AdminLogin(const IP, UserId, Pin: UTF8String; out Token: UTF8String): UTF8String;
       function IsAdminSession(const Token: UTF8String): boolean;
       function AdminStateJSON: UTF8String;
       function AdminQueueAction(const Action, Key: UTF8String): UTF8String;
@@ -361,6 +362,8 @@ type
       // the player with this name keeps their microphone to themselves;
       // ExceptId: not for the guest who set it
       function MicLocked(const Name: UTF8String; const ExceptId: UTF8String = ''): boolean;
+      // the player with this name logged in to the admin page on their phone
+      function PlayerIsAdmin(const Name: UTF8String): boolean;
 
       // ratings of the score screen (URatings): counted for this session, and
       // shown with the all-time counts in the guest's achievements
@@ -799,6 +802,28 @@ begin
   end;
 end;
 
+function TSongRequests.PlayerIsAdmin(const Name: UTF8String): boolean;
+var
+  I: integer;
+  User: TSRUser;
+begin
+  Result := false;
+  if (Trim(Name) = '') or not fConfig.Enabled then
+    Exit;
+  fLock.Enter;
+  try
+    for I := 0 to fUsers.Count - 1 do
+    begin
+      User := TSRUser(fUsers[I]);
+      if not User.Blocked and SameText(Trim(User.Nick), Trim(Name)) and
+         (fAdminUsers.IndexOf(User.Id) >= 0) then
+        Exit(true);
+    end;
+  finally
+    fLock.Leave;
+  end;
+end;
+
 function TSongRequests.SetMicLock(const UserId: UTF8String; Locked: boolean): UTF8String;
 var
   User: TSRUser;
@@ -1108,6 +1133,7 @@ begin
   fLastSung := TStringList.Create;
   fRequestCounts := TStringList.Create;
   fAdminSessions := TStringList.Create;
+  fAdminUsers := TStringList.Create;
   fFailedLogins := TStringList.Create;
   fCatalogCount := -1;
 
@@ -1186,6 +1212,7 @@ begin
   fLastSung.Free;
   fRequestCounts.Free;
   fAdminSessions.Free;
+  fAdminUsers.Free;
   fFailedLogins.Free;
   fKeyIndex.Free;
   fLock.Free;
@@ -1268,7 +1295,12 @@ begin
       fConfig.AdminPin := NewConfig.AdminPin;
     // whoever logged in with the old PIN has to log in again
     if PinChanged then
+    begin
       fAdminSessions.Clear;
+      if fAdminUsers.Count > 0 then
+        MarkDirty;
+      fAdminUsers.Clear;
+    end;
     WriteConfig;
   finally
     fLock.Leave;
@@ -1365,6 +1397,8 @@ begin
         User.UserAgent := O.Get('ua', '');
         User.Model := O.Get('model', '');
         User.MicLock := O.Get('micLock', false);
+        if (User.Id <> '') and O.Get('admin', false) then
+          fAdminUsers.Add(User.Id);
         if User.Id <> '' then
           fUsers.Add(User)
         else
@@ -1586,6 +1620,7 @@ begin
       O.Add('ua', User.UserAgent);
       O.Add('model', User.Model);
       O.Add('micLock', User.MicLock);
+      O.Add('admin', fAdminUsers.IndexOf(User.Id) >= 0);
       Arr.Add(O);
     end;
     Root.Add('users', Arr);
@@ -2283,6 +2318,7 @@ begin
   Result.Add('seen', DateTimeToUnix(User.LastSeen));
   Result.Add('requests', User.TotalRequests);
   Result.Add('pending', PendingOfUser(User.Id));
+  Result.Add('admin', fAdminUsers.IndexOf(User.Id) >= 0);
   Result.Add('blocked', User.Blocked or (fBlockedIPs.IndexOf(User.LastIP) >= 0));
   if User.MutedUntil > NowUTC then
     Result.Add('mutedFor', SecondsBetween(User.MutedUntil, NowUTC))
@@ -2413,6 +2449,8 @@ begin
       User := TSRUser.Create;
       User.Id := UserId;
       User.CreatedAt := NowUTC;
+      // logged in to the admin page before choosing a nickname
+      User.MicLock := (fAdminUsers.IndexOf(UserId) >= 0) and not MicLocked(Clean);
       fUsers.Add(User);
       AddActivity('join', Clean, IP);
     end
@@ -3091,8 +3129,9 @@ end;
 
 { admin API }
 
-function TSongRequests.AdminLogin(const IP, Pin: UTF8String; out Token: UTF8String): UTF8String;
+function TSongRequests.AdminLogin(const IP, UserId, Pin: UTF8String; out Token: UTF8String): UTF8String;
 var
+  User:   TSRUser;
   Entry:  UTF8String;
   Count:  integer;
   Since:  int64;
@@ -3126,6 +3165,20 @@ begin
       fFailedLogins.Values[IP] := '';
       Token := RandomToken(32);
       fAdminSessions.Add(Token);
+      // their microphone can do what only administrators may (UMicTaps), so
+      // nobody else takes it
+      if fAdminUsers.IndexOf(UserId) < 0 then
+        fAdminUsers.Add(UserId);
+      User := FindUser(UserId);
+      if (User <> nil) and (Trim(User.Nick) <> '') then
+      begin
+        // another device with the same nickname, like their old phone
+        for P := 0 to fUsers.Count - 1 do
+          if SameText(Trim(TSRUser(fUsers[P]).Nick), Trim(User.Nick)) then
+            TSRUser(fUsers[P]).MicLock := false;
+        User.MicLock := true;
+      end;
+      MarkDirty;
       AddActivity('admin_login', IP, '');
       Result := '';
     end
@@ -3326,6 +3379,14 @@ begin
 
     AddActivity('admin_' + Action, 'admin', User.Nick);
 
+    // a blocked or deleted guest is not an administrator either
+    if (Action = 'unadmin') or (Action = 'block') or (Action = 'delete') then
+    begin
+      I := fAdminUsers.IndexOf(User.Id);
+      if I >= 0 then
+        fAdminUsers.Delete(I);
+    end;
+
     if Action = 'block' then
     begin
       User.Blocked := true;
@@ -3355,6 +3416,8 @@ begin
     end
     else if Action = 'unmute' then
       User.MutedUntil := 0
+    else if Action = 'unadmin' then
+      // done above
     else if Action = 'rename' then
     begin
       if Trim(Value) = '' then

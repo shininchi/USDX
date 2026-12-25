@@ -35,6 +35,8 @@ unit UPlayerSlots;
  * in which another tap cancels. Outside the songs, two taps listen to the
  * player (UVoiceCommands): a nickname takes the microphone, a goodbye
  * frees it; in the song selection three taps start the selected song.
+ * MicTapRights says who may do each of these; the taps of the others only
+ * show on their box.
  *
  * A crown holder whose name leaves the microphones (a goodbye, the web
  * page, the names screen aside) is a chicken, counted with the ratings
@@ -323,22 +325,42 @@ end;
 
 { commands }
 
+// the player on this microphone may do this with taps; administrators are
+// known by their name, so they keep it on any microphone
+function MayDo(Player: integer; Action: TMicTapAction): boolean;
+begin
+  case MicTapRights[Action] of
+    mwEveryone: Result := true;
+    mwAdmin:    Result := (SongRequests <> nil) and (Player >= 0) and (Player < IMaxPlayerCount) and
+                          HasName(Player) and SongRequests.PlayerIsAdmin(Ini.Name[Player]);
+    else        Result := false;
+  end;
+  if not Result then
+    Log.LogStatus(Format('Player %d may not do this with taps', [Player + 1]), 'MicTaps');
+end;
+
 procedure SingCommand(Player, Count: integer);
 begin
   if LeaveAt <> 0 then
   begin
-    // any tap series cancels leaving the song
+    // any tap series cancels leaving the song, by who may leave it
+    if not MayDo(Player, maLeave) then
+      Exit;
     LeaveAt := 0;
     Log.LogStatus(Format('Player %d cancelled leaving the song', [Player + 1]), 'MicTaps');
     Exit;
   end;
   if Count = 3 then
   begin
+    if not MayDo(Player, maPause) then
+      Exit;
     Log.LogStatus(Format('Player %d paused/resumed the song', [Player + 1]), 'MicTaps');
     ScreenSing.Pause;
   end
   else if Count >= 4 then
   begin
+    if not MayDo(Player, maLeave) then
+      Exit;
     Log.LogStatus(Format('Player %d is leaving the song', [Player + 1]), 'MicTaps');
     LeaveAt := SDL_GetTicks + LEAVE_MS;
   end;
@@ -365,6 +387,15 @@ procedure SingleTap(Player: integer);
 begin
   if Display.NextScreen <> nil then
     Exit;
+  if Display.CurrentScreen = @ScreenSong then
+  begin
+    // like the N key: the next song request
+    if MayDo(Player, maNextRequest) then
+      Display.ParseInput(SDLK_N, 0, true);
+    Exit;
+  end;
+  if not MayDo(Player, maNavigate) then
+    Exit;
   if Display.CurrentScreen = @ScreenMain then
     GoToSongs
   else if Display.CurrentScreen = @ScreenOptionsRecord then
@@ -376,9 +407,6 @@ begin
   else if Display.CurrentScreen = @ScreenName then
     // like Enter: on to the songs with these names
     Display.ParseInput(SDLK_RETURN, 0, true)
-  else if Display.CurrentScreen = @ScreenSong then
-    // like the N key: the next song request
-    Display.ParseInput(SDLK_N, 0, true)
   else if (Display.CurrentScreen = @ScreenScore) or (Display.CurrentScreen = @ScreenHighScores) then
     // like Enter: on to the next screen
     Display.ParseInput(SDLK_RETURN, 0, true);
@@ -401,20 +429,13 @@ begin
       SeriesTicks[Event.Player] := SDL_GetTicks;
     end;
     if Singing then
-    begin
-      if not MicTapsMicsOnly then
-        SingCommand(Event.Player, Event.Count);
-    end
+      SingCommand(Event.Player, Event.Count)
     else if Event.Count = 1 then
-    begin
-      // the next song request is always allowed
-      if (not MicTapsMicsOnly) or (Display.CurrentScreen = @ScreenSong) then
-        SingleTap(Event.Player);
-    end
+      SingleTap(Event.Player)
     else if Event.Count = 2 then
       VoiceListen(Event.Player)
-    else if (Event.Count = 3) and (not MicTapsMicsOnly) and (Display.CurrentScreen = @ScreenSong) and
-            (Display.NextScreen = nil) then
+    else if (Event.Count = 3) and (Display.CurrentScreen = @ScreenSong) and
+            (Display.NextScreen = nil) and MayDo(Event.Player, maNavigate) then
       // like Enter: sing the selected song
       Display.ParseInput(SDLK_RETURN, 0, true);
   end;

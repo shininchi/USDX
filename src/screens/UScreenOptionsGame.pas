@@ -38,6 +38,7 @@ uses
   UFiles,
   UIni,
   UMenu,
+  UMicTaps,
   UMusic,
   UScreensong,
   USongs,
@@ -56,12 +57,16 @@ type
       AVDelaySelectNum:  integer;
       MicDelaySelectNum: integer;
       MicTapsOption:     integer;
+      MicTapWho:         array[TMicTapAction] of integer;
+      MicTapWhoSelects:  array[TMicTapAction] of integer;
 
       procedure Leave;
       procedure ReloadCurrentScreen;
       procedure ReloadAllScreens;
       procedure ReloadSongMenu;
       procedure UpdateCalculatedSelectSlides(Init: boolean);
+      procedure ShowMicTapRights;
+      procedure SaveMicTaps;
 
     protected
       procedure LoadWidgets; override;
@@ -80,7 +85,6 @@ implementation
 uses
   UConfig,
   UGraphic,
-  UMicTaps,
   UHelp,
   ULanguage,
   ULog,
@@ -89,7 +93,8 @@ uses
   SysUtils;
 
 var
-  IMicTaps: array[0..2] of UTF8String;
+  IMicTaps:   array[0..1] of UTF8String;
+  IMicTapWho: array[TMicTapWho] of UTF8String;
 
 type
   TGetTextFunc = function(var Param: integer; Offset: integer; Modify: boolean; OptText: PUtf8String): boolean;
@@ -106,6 +111,10 @@ type
     iAVDelaySlide,
     iMicDelaySlide,
     iMicTapsSlide,
+    iMicTapNavigateSlide,
+    iMicTapNextRequestSlide,
+    iMicTapPauseSlide,
+    iMicTapLeaveSlide,
     iBackButton
   );
 
@@ -149,6 +158,7 @@ begin
             InteractInc;
           end;
           UpdateCalculatedSelectSlides(false);
+          ShowMicTapRights;
           if (SelInteraction = ord(iLanguageSlide)) then
           begin
             ReloadCurrentScreen;
@@ -162,6 +172,7 @@ begin
             InteractDec;
           end;
           UpdateCalculatedSelectSlides(false);
+          ShowMicTapRights;
           if (SelInteraction = ord(iLanguageSlide)) then
           begin
             ReloadCurrentScreen;
@@ -272,8 +283,7 @@ procedure TScreenOptionsGame.Leave;
 begin
   Ini.Save;
   TestModeChanged;
-  if MicTapsOption <> Ord(MicTapsEnabled) + Ord(MicTapsEnabled and not MicTapsMicsOnly) then
-    MicTapsSetEnabled(MicTapsOption > 0, MicTapsOption = 1);
+  SaveMicTaps;
   ReloadAllScreens;
   ReloadSongMenu;
 
@@ -319,6 +329,12 @@ begin
 end;
 
 procedure TScreenOptionsGame.LoadWidgets;
+const
+  MICTAP_CAPTIONS: array[TMicTapAction] of UTF8String = (
+    'SING_OPTIONS_GAME_MICTAPS_NAVIGATE', 'SING_OPTIONS_GAME_MICTAPS_NEXTREQUEST',
+    'SING_OPTIONS_GAME_MICTAPS_PAUSE', 'SING_OPTIONS_GAME_MICTAPS_LEAVE');
+var
+  Action: TMicTapAction;
 begin
   // when editing this, also update the InteractionID enum declaration
   AddSelectSlide('SING_OPTIONS_GAME_LANGUAGE', Ini.Language, ILanguageTranslated);
@@ -332,10 +348,44 @@ begin
   UpdateCalculatedSelectSlides(true);
   // taps on the microphones as commands (UMicTaps)
   IMicTaps[0] := Language.Translate('OPTION_VALUE_OFF');
-  IMicTaps[1] := Language.Translate('OPTION_VALUE_MICTAPS_MICS');
-  IMicTaps[2] := Language.Translate('OPTION_VALUE_MICTAPS_ALL');
-  MicTapsOption := Ord(MicTapsEnabled) + Ord(MicTapsEnabled and not MicTapsMicsOnly);
+  IMicTaps[1] := Language.Translate('OPTION_VALUE_ON');
+  MicTapsOption := Ord(MicTapsEnabled);
   AddSelectSlide('SING_OPTIONS_GAME_MICTAPS', MicTapsOption, IMicTaps);
+  // and who may do what with them
+  IMicTapWho[mwNobody] := Language.Translate('OPTION_VALUE_MICTAPS_NOBODY');
+  IMicTapWho[mwAdmin] := Language.Translate('OPTION_VALUE_MICTAPS_ADMIN');
+  IMicTapWho[mwEveryone] := Language.Translate('OPTION_VALUE_MICTAPS_EVERYONE');
+  for Action := Low(Action) to High(Action) do
+  begin
+    MicTapWho[Action] := Ord(MicTapRights[Action]);
+    MicTapWhoSelects[Action] := AddSelectSlide(MICTAP_CAPTIONS[Action], MicTapWho[Action], IMicTapWho);
+  end;
+  ShowMicTapRights;
+end;
+
+// only with the taps switched on
+procedure TScreenOptionsGame.ShowMicTapRights;
+var
+  Action: TMicTapAction;
+begin
+  for Action := Low(Action) to High(Action) do
+    SelectsS[MicTapWhoSelects[Action]].Visible := MicTapsOption = 1;
+end;
+
+procedure TScreenOptionsGame.SaveMicTaps;
+var
+  Action:  TMicTapAction;
+  Rights:  TMicTapRights;
+  Changed: boolean;
+begin
+  Changed := (MicTapsOption = 1) <> MicTapsEnabled;
+  for Action := Low(Action) to High(Action) do
+  begin
+    Rights[Action] := TMicTapWho(MicTapWho[Action]);
+    Changed := Changed or (Rights[Action] <> MicTapRights[Action]);
+  end;
+  if Changed then
+    MicTapsConfigure(MicTapsOption = 1, Rights);
 end;
 
 end.

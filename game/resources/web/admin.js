@@ -124,7 +124,7 @@ function renderUsers(users) {
     else status = el('span', { class: 'status-ok', text: t('active') });
     return el('tr', {},
       el('td', {},
-        el('div', { text: user.nick || '—' }),
+        el('div', {}, user.nick || '—', user.admin ? el('span', { class: 'admin-mark', text: 'admin' }) : null),
         el('div', { class: 'device', title: user.ua || '', text: deviceLabel(user.ua, user.model) }),
         el('div', { class: 'sub', text: `${user.ip} · ${timeAgo(user.seen)}` })),
       el('td', {}, `${user.pending} / ${user.requests}`),
@@ -134,6 +134,7 @@ function renderUsers(users) {
           const nick = prompt(t('rename_prompt'), user.nick);
           if (nick) userAction('rename', user.id, nick);
         }),
+        user.admin ? button('👑', t('unadmin'), () => { if (confirm(t('confirm_unadmin', user.nick || user.ip))) userAction('unadmin', user.id); }) : null,
         user.mutedFor > 0
           ? button('🔊', t('unmute'), () => userAction('unmute', user.id))
           : button('🔇', t('mute'), () => userAction('mute', user.id, '15')),

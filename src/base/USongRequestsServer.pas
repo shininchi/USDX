@@ -679,7 +679,7 @@ begin
       // admin API
       else if (URLPath = '/api/admin/login') and (Method = 'POST') then
       begin
-        Err := SongRequests.AdminLogin(IP, BodyStr('pin'), Token);
+        Err := SongRequests.AdminLogin(IP, UserId, BodyStr('pin'), Token);
         if Err = '' then
           SetCookie(AResponse, ADMIN_COOKIE, Token, 0);
         if Err = 'wrong_pin' then

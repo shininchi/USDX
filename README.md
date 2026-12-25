@@ -38,7 +38,7 @@ To turn it on, set `Enabled=On` in the `[SongRequests]` section of `config.ini`.
 
 #### Players and microphones
 - **Player boxes:** the song selection shows each player's microphone and name.
-- **Mic taps:** tapping a microphone works as a command. This can be set in the game options.
+- **Mic taps:** tapping a microphone works as a command. The game options set who may do each action: nobody, administrators or everyone.
 - **Voice:** tap twice and say your nickname to take a microphone, or say goodbye to free it. This needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp): see `[Voice]` in `config.ini`.
 - **Phones:** guests can take or free a microphone from the song book.
 - **Achievements:** ratings and winning streaks, a crown for the winner, and a chicken for whoever drops the microphone while wearing it.

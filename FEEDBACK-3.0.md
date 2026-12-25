@@ -23,23 +23,25 @@ Hecho el 25-12 (`ScreenSing.LeftEarly`), instalado y probado con puntuaciones si
 - [x] Efecto de nota dorada en quien va liderando, o en varios si empatan; nadie si todos tienen 0.
 
 ## 5. Gestos con permisos
-Provisional desde el 25-12: «Golpes en el micro» tiene un modo «Micros y siguiente petición» (`Enabled=Mics`), sin navegar, pausar ni abandonar. Los permisos por acción siguen pendientes.
+Hecho el 25-12 y probado en una copia aislada con golpes simulados; pendiente de instalar. Sustituye al modo provisional `Enabled=Mics`, que al instalar equivale a: siguiente petición para todos y lo demás para nadie.
 
-- [ ] Con los gestos activados, cada acción con Nadie / Solo admin / Todos:
-  - [ ] Navegación (1 golpe: entrar en la opción seleccionada)
-  - [ ] Siguiente petición
-  - [ ] Pausar/reanudar
-  - [ ] Abandonar canción
-- [ ] Es admin quien ha entrado en la sección admin desde su móvil.
-- [ ] Al entrar se le activa solo el candado del micro.
-- [ ] Conserva el privilegio al soltar el micro y coger otro con gestos.
-- [ ] Sin permiso, el icono del micro se ilumina igual y muestra el «xN».
+- [x] Con los gestos activados, cada acción con Nadie / Solo admin / Todos:
+  - [x] Navegación (1 golpe: entrar en la opción seleccionada)
+  - [x] Siguiente petición
+  - [x] Pausar/reanudar
+  - [x] Abandonar canción
+- [x] Es admin quien ha entrado en la sección admin desde su móvil.
+- [x] Al entrar se le activa solo el candado del micro.
+- [x] Conserva el privilegio al soltar el micro y coger otro con gestos.
+- [x] Sin permiso, el icono del micro se ilumina igual y muestra el «xN».
 
 Decidido:
 - 3 golpes en la selección (cantar la canción) va con Navegación.
 - 2 golpes (decir el nombre): siempre para todos.
 - Cancelar un abandono va con Abandonar canción: solo cancela quien tiene ese permiso.
 - Cualquier serie de 4 o más golpes sigue siendo abandonar o cancelar, sin máximo: contar justo 4 o 5 es difícil de hacer y de recordar.
+- El admin se reconoce por su apodo en el micro. Lo sigue siendo tras reiniciar el juego, hasta que se cambia el PIN o se le quita en la página de admin.
+- [ ] Probar con micros reales.
 
 ## 6. Audio del cancionero en iPhone
 - [ ] «Escuchar» suena en iPhone.

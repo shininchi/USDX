@@ -35,8 +35,10 @@ unit UMicTaps;
  * (MicTapsProcess); the main thread reads the events (MicTapsPop).
  *
  * config.ini, section [MicTaps]:
- *   Enabled    On/Off/Mics; Mics: only taking and leaving the microphones
- *              and the next song request
+ *   Enabled    On/Off; taking and leaving a microphone is for everyone
+ *   Navigate, NextRequest, Pause, Leave
+ *              who may do it: Nobody/Admin/Everyone. An administrator is a
+ *              player who logged in to the admin page (USongRequests)
  *   Level      how loud a tap must be, 0..1 of the maximum (default 0.25)
  *}
 
@@ -59,15 +61,22 @@ type
     DecayMs: integer; // how fast it faded (mtTap)
   end;
 
+  TMicTapAction = (
+    maNavigate,     // on to the next screen, sing the selected song
+    maNextRequest,  // in the song selection
+    maPause,        // pause or resume the song
+    maLeave);       // leave the song, or cancel leaving it
+  TMicTapWho = (mwNobody, mwAdmin, mwEveryone);
+  TMicTapRights = array[TMicTapAction] of TMicTapWho;
+
 var
   MicTapsEnabled: boolean = true;
-  // the taps do not move through the screens, pause or leave a song
-  MicTapsMicsOnly: boolean = false;
+  MicTapRights:   TMicTapRights = (mwEveryone, mwEveryone, mwEveryone, mwEveryone);
   MicTapLevel:    single = 0.25;
 
 procedure MicTapsLoadConfig;
-// switches the taps on or off and saves it in config.ini
-procedure MicTapsSetEnabled(Enabled, MicsOnly: boolean);
+// switches the taps on or off, sets who may do what and saves it in config.ini
+procedure MicTapsConfigure(Enabled: boolean; const Rights: TMicTapRights);
 // audio thread: new samples of a player's microphone (signed 16 bit, mono)
 procedure MicTapsProcess(Player: integer; Samples: PSmallInt; Count, SampleRate: integer);
 // main thread: next event, false when there is none
@@ -95,6 +104,9 @@ const
   MIN_GAP_MS     = 90;    // taps of a series are at least this far apart ...
   MAX_GAP_MS     = 650;   // ... and at most this far
   QUEUE_SIZE     = 64;
+
+  ACTION_KEYS: array[TMicTapAction] of string = ('Navigate', 'NextRequest', 'Pause', 'Leave');
+  WHO_NAMES:   array[TMicTapWho] of string = ('Nobody', 'Admin', 'Everyone');
 
 type
   TTapState = (tsIdle, tsCandidate, tsRefractory);
@@ -176,12 +188,24 @@ procedure MicTapsLoadConfig;
 var
   IniFile: TMemIniFile;
   Value: string;
+  Action: TMicTapAction;
+  Who: TMicTapWho;
 begin
   IniFile := TMemIniFile.Create(Ini.Filename.ToNative);
   try
     Value := IniFile.ReadString('MicTaps', 'Enabled', 'On');
     MicTapsEnabled := not SameText(Value, 'Off');
-    MicTapsMicsOnly := SameText(Value, 'Mics');
+    for Action := Low(Action) to High(Action) do
+    begin
+      // Mics: from before every action had its own setting
+      if SameText(Value, 'Mics') and (Action <> maNextRequest) then
+        MicTapRights[Action] := mwNobody
+      else
+        MicTapRights[Action] := mwEveryone;
+      for Who := Low(Who) to High(Who) do
+        if SameText(IniFile.ReadString('MicTaps', ACTION_KEYS[Action], ''), WHO_NAMES[Who]) then
+          MicTapRights[Action] := Who;
+    end;
     MicTapLevel := StrToFloatDef(IniFile.ReadString('MicTaps', 'Level', '0.25'), 0.25,
       DefaultFormatSettings);
   finally
@@ -191,20 +215,21 @@ begin
     MicTapLevel := 0.25;
 end;
 
-procedure MicTapsSetEnabled(Enabled, MicsOnly: boolean);
+procedure MicTapsConfigure(Enabled: boolean; const Rights: TMicTapRights);
 var
   IniFile: TIniFile;
+  Action: TMicTapAction;
 begin
   MicTapsEnabled := Enabled;
-  MicTapsMicsOnly := Enabled and MicsOnly;
+  MicTapRights := Rights;
   IniFile := TIniFile.Create(Ini.Filename.ToNative);
   try
-    if MicTapsMicsOnly then
-      IniFile.WriteString('MicTaps', 'Enabled', 'Mics')
-    else if Enabled then
+    if Enabled then
       IniFile.WriteString('MicTaps', 'Enabled', 'On')
     else
       IniFile.WriteString('MicTaps', 'Enabled', 'Off');
+    for Action := Low(Action) to High(Action) do
+      IniFile.WriteString('MicTaps', ACTION_KEYS[Action], WHO_NAMES[Rights[Action]]);
   finally
     IniFile.Free;
   end;
