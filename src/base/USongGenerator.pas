@@ -161,6 +161,7 @@ uses
   IniFiles,
   Math,
   Process,
+  UDifficulty,
   UGraphic,
   UIni,
   ULanguage,
@@ -595,6 +596,7 @@ begin
     if Song.Path.Append(Song.FileName).Equals(FileName, true) then
     begin
       Song.Analyse;
+      MeasureSong(Song);
       Found := true;
       Break;
     end;
@@ -604,7 +606,10 @@ begin
   begin
     Song := TSong.Create(FileName);
     if Song.Analyse then
-      Songs.SongList.Add(Song)
+    begin
+      MeasureSong(Song);
+      Songs.SongList.Add(Song);
+    end
     else
     begin
       Log.LogError('Could not load generated song ' + FileName.ToNative, 'SongGenerator');
@@ -613,6 +618,7 @@ begin
     end;
   end;
 
+  RateSongs(Songs.SongList);
   CatSongs.Refresh;
   ScreenSong.RefreshCovers;
   Inc(fVersion);

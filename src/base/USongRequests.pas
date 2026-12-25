@@ -90,6 +90,8 @@ type
     FinishSec: real;       // #END in seconds, 0 = end of the audio
     Medley:    integer;    // 0 = none, 1 = calculated, 2 = from #MEDLEY tags
     Rap:       boolean;
+    Stars:     integer;    // difficulty from 1 to 3, 0 = unknown
+    StarsByHand: boolean;
     Search:    UTF8String; // lower case ASCII "artist title" for searching
   end;
 
@@ -107,6 +109,7 @@ type
     Decade:   integer; // 0 = any, otherwise e.g. 1980
     Duet:     integer; // -1 = any, 0 = no, 1 = yes
     Video:    integer; // -1 = any, 0 = no, 1 = yes
+    Stars:    integer; // 0 = any
     Sort:     UTF8String;
     Offset:   integer;
     Limit:    integer;
@@ -168,6 +171,11 @@ type
   end;
   TSRMicChanges = array of TSRMicChange;
 
+  TSRStarChange = record
+    Artist, Title: UTF8String;
+    Stars: integer;
+  end;
+
   TSongRequests = class
     private
       fLock:          TCriticalSection;
@@ -175,6 +183,7 @@ type
       fMics:          array of TSRMic;
       fMicsChangeable: boolean;
       fMicChanges:    TSRMicChanges;
+      fStarChanges:   array of TSRStarChange; // for the main thread
       fConfig:        TSongRequestsConfig;
       fSettings:      TSongRequestsSettings;
       fStateFile:     IPath;
@@ -282,7 +291,7 @@ type
       procedure TouchUser(const UserId, IP, UserAgent: UTF8String);
       procedure SetDeviceModel(const UserId, Model: UTF8String);
       function SearchJSON(const Params: TSRSearchParams; const UserId: UTF8String): UTF8String;
-      function SongJSON(Id: integer; const UserId: UTF8String): UTF8String;
+      function SongJSON(Id: integer; const UserId: UTF8String; Admin: boolean): UTF8String;
       function QueueJSON(const UserId: UTF8String): UTF8String;
       function RequestSong(const UserId, IP: UTF8String; Id: integer): UTF8String;
       function WithdrawVote(const UserId: UTF8String; Id: integer): UTF8String;
@@ -338,6 +347,10 @@ type
       // the changes asked for in the web pages
       procedure SetMics(const Mics: array of TSRMic; Changeable: boolean);
       function TakeMicChanges: TSRMicChanges;
+      // the difficulty of the songs changed (UDifficulty, main thread)
+      procedure RefreshStars;
+      // Stars 0 = the measured ones
+      function AdminSetStars(Id, Stars: integer): UTF8String;
       function MicsJSON(const UserId: UTF8String): UTF8String;
       // Player 1-based, 0 = give back the guest's microphone
       function RequestMic(const UserId: UTF8String; Player: integer): UTF8String;
@@ -384,6 +397,7 @@ uses
   FPWriteJPEG,
   jsonparser,
   SQLiteTable3,
+  UDifficulty,
   UCommandLine,
   UIni,
   ULog,
@@ -685,6 +699,45 @@ begin
       if fMicChanges[I].Player <= High(fMics) then
         fMics[fMicChanges[I].Player].Name := fMicChanges[I].Name;
     fMicsChangeable := Changeable;
+  finally
+    fLock.Leave;
+  end;
+end;
+
+procedure TSongRequests.RefreshStars;
+var
+  I: integer;
+begin
+  fLock.Enter;
+  try
+    // else the whole catalog is about to be read again
+    if (Songs <> nil) and (Songs.SongList.Count = Length(fSongs)) then
+      for I := 0 to High(fSongs) do
+      begin
+        fSongs[I].Stars := TSong(Songs.SongList[I]).Stars;
+        fSongs[I].StarsByHand := TSong(Songs.SongList[I]).StarsByHand;
+      end;
+  finally
+    fLock.Leave;
+  end;
+end;
+
+function TSongRequests.AdminSetStars(Id, Stars: integer): UTF8String;
+var
+  N: integer;
+begin
+  if (Stars < 0) or (Stars > MAX_STARS) then
+    Exit('bad_request');
+  fLock.Enter;
+  try
+    if (Id < 0) or (Id > High(fSongs)) then
+      Exit('not_found');
+    N := Length(fStarChanges);
+    SetLength(fStarChanges, N + 1);
+    fStarChanges[N].Artist := fSongs[Id].Artist;
+    fStarChanges[N].Title := fSongs[Id].Title;
+    fStarChanges[N].Stars := Stars;
+    Result := '';
   finally
     fLock.Leave;
   end;
@@ -1725,6 +1778,8 @@ begin
       fSongs[I].Medley := 0;
     end;
     fSongs[I].Rap := Song.hasRap;
+    fSongs[I].Stars := Song.Stars;
+    fSongs[I].StarsByHand := Song.StarsByHand;
     fSongs[I].Search := Song.ArtistASCII + ' ' + Song.TitleASCII;
     // one entry per song; when it exists as solo and duet version, the
     // duet version represents it
@@ -1937,6 +1992,8 @@ end;
 procedure TSongRequests.Tick;
 var
   Color: TRGB;
+  Changes: array of TSRStarChange;
+  I: integer;
 begin
   if (Songs = nil) or Songs.Processing then
     Exit;
@@ -1956,9 +2013,13 @@ begin
       RebuildCatalog;
     if fDirty and (SecondsBetween(NowUTC, fLastSave) >= SAVE_INTERVAL_SEC) then
       SaveState;
+    Changes := fStarChanges;
+    fStarChanges := nil;
   finally
     fLock.Leave;
   end;
+  for I := 0 to High(Changes) do
+    SetSongStars(Changes[I].Artist, Changes[I].Title, Changes[I].Stars);
 end;
 
 procedure TSongRequests.MarkSung(const Artist, Title: UTF8String);
@@ -2153,6 +2214,8 @@ begin
       Result.Add('medley', '');
     end;
     Result.Add('rap', Rap);
+    Result.Add('stars', Stars);
+    Result.Add('starsByHand', StarsByHand);
     Result.Add('clip', (VideoFile <> '') and (fFFmpeg <> ''));
     Result.Add('clipStart', ClipStartOf(fSongs[Index]));
     Result.Add('previewStart', PreviewStart);
@@ -2568,6 +2631,8 @@ begin
         Match := fSongs[I].Duet = (Params.Duet = 1);
       if Match and (Params.Video >= 0) then
         Match := fSongs[I].HasVideo = (Params.Video = 1);
+      if Match and (Params.Stars > 0) then
+        Match := fSongs[I].Stars = Params.Stars;
       if Match then
       begin
         Indices[Count] := I;
@@ -2596,7 +2661,7 @@ begin
   end;
 end;
 
-function TSongRequests.SongJSON(Id: integer; const UserId: UTF8String): UTF8String;
+function TSongRequests.SongJSON(Id: integer; const UserId: UTF8String; Admin: boolean): UTF8String;
 var
   Song:   TJSONObject;
   DB:     TSQLiteDatabase;
@@ -2621,6 +2686,8 @@ begin
   // top scores are read outside of the lock, the database has its own locking
   Scores := TJSONArray.Create;
   Song.Add('scores', Scores);
+  // an administrator can change the stars
+  Song.Add('admin', Admin);
   DB := nil;
   try
     try

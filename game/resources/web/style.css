@@ -858,3 +858,22 @@ body.lucky-open .qblock.floating { display: none; }
 .share-qr { width: min(260px, 70vw); margin: 10px auto; border-radius: 12px; overflow: hidden; }
 .share-qr svg { display: block; width: 100%; height: auto; }
 .share-url { font-size: 13px; color: var(--muted); word-break: break-all; margin-bottom: 4px; }
+
+/* difficulty stars */
+.stars-mark {
+  position: absolute;
+  z-index: 2; /* over the cover */
+  bottom: 6px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .65);
+  color: #ffcc38;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.tag.stars { color: #ffcc38; letter-spacing: 1px; }
+.stars-row { display: flex; align-items: center; gap: 4px; }
+.stars-row .star { padding: 0 2px; border: 0; background: none; color: var(--muted); font-size: 24px; line-height: 1; opacity: .45; }
+.stars-row .star.on { color: #ffcc38; opacity: 1; }
+.stars-row small { margin-right: 6px; color: var(--muted); }

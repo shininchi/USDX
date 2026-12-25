@@ -163,6 +163,7 @@ uses
   //------------------------------
   UDisplay               in 'menu\UDisplay.pas',
   USongRequestsOverlay   in 'menu\USongRequestsOverlay.pas',
+  UDifficulty            in 'base\UDifficulty.pas',
   UPlayerSlots           in 'menu\UPlayerSlots.pas',
   UMenu                  in 'menu\UMenu.pas',
   UMenuStatic            in 'menu\UMenuStatic.pas',

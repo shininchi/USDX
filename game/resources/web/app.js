@@ -12,7 +12,7 @@ const state = {
   autoplay: storageGet('sr.autoplay', '0') === '1',
   sort: storageGet('sr.sort', 'artist'),
   query: '',
-  filters: { language: '', genre: '', decade: '', folder: '', duet: '-1', video: '-1' },
+  filters: { language: '', genre: '', decade: '', folder: '', duet: '-1', video: '-1', stars: '' },
   items: [],
   total: 0,
   loading: false,
@@ -149,8 +149,18 @@ function activeFilterCount() {
   return Object.values(state.filters).filter(v => v !== '' && v !== '-1').length;
 }
 
+// the difficulty of a song, ★ to ★★★
+function starsText(stars) {
+  return '★'.repeat(stars) + '☆'.repeat(3 - stars);
+}
+
+function starsNode(song, cls) {
+  return el('span', { class: cls, title: t('f_stars'), 'aria-label': t('stars_label', song.stars), text: starsText(song.stars) });
+}
+
 function songTags(song) {
   const tags = [];
+  if (song.stars) tags.push(starsNode(song, 'tag stars'));
   if (song.language) tags.push(el('span', { class: 'tag', text: song.language }));
   if (song.year) tags.push(el('span', { class: 'tag', text: song.year }));
   if (song.duet) tags.push(el('span', { class: 'tag', text: t('duet') }));
@@ -167,6 +177,7 @@ function songNode(song) {
   const cover = coverNode(song);
   if (song.queuePos) cover.append(el('span', { class: 'queued-mark', text: `#${song.queuePos}` }));
   if (song.sung && state.view !== 'text') cover.append(sungMark());
+  if (song.stars && state.view === 'grid') cover.append(starsNode(song, 'stars-mark'));
   const meta = el('div', { class: 'meta' },
     el('div', { class: 'title' }, state.view === 'text' && song.sung ? sungMark() : null, song.title),
     el('div', { class: 'artist', text: song.artist }),
@@ -516,6 +527,30 @@ function songDetail(song, primed, close) {
     el('span', { class: 'song-icon' }, el('img', { src: `/api/icon/${name}`, alt: '' }), label));
   const iconRow = icons.length ? el('div', { class: 'song-icons' }, icons) : null;
 
+  // an administrator corrects the stars; the lit one again = automatic
+  const starsRow = song.stars || song.admin ? el('div', { class: 'stars-row' }) : null;
+  const showStars = () => {
+    starsRow.replaceChildren(
+      el('small', { text: song.admin && song.starsByHand ? t('stars_by_hand') : t('f_stars') }),
+      ...[1, 2, 3].map(n => el(song.admin ? 'button' : 'span', {
+      class: `star${n <= song.stars ? ' on' : ''}`, text: '★', 'aria-label': t('stars_label', n),
+      onclick: song.admin ? () => setStars(n === song.stars && song.starsByHand ? 0 : n) : null })));
+  };
+  const setStars = async stars => {
+    try {
+      await api('/api/admin/stars', { id: song.id, stars });
+      await new Promise(resolve => setTimeout(resolve, 400)); // the game applies it
+      const fresh = await api(`/api/songs/${song.id}`);
+      song.stars = fresh.stars;
+      song.starsByHand = fresh.starsByHand;
+      showStars();
+      loadSongs(true);
+    } catch (error) {
+      toast(errorText(error), 'error');
+    }
+  };
+  if (starsRow) showStars();
+
   const row = el('div', { class: 'request-row' });
   const act = async (path, okText) => {
     try {
@@ -553,6 +588,7 @@ function songDetail(song, primed, close) {
     cover,
     el('h2', { text: song.title }),
     el('div', { class: 'artist', text: song.artist }),
+    starsRow,
     iconRow,
     listen,
     tags,
@@ -1027,7 +1063,7 @@ async function start() {
   $('search').addEventListener('input', debounce(e => { state.query = e.target.value; loadSongs(); }, 250));
   $('sort').addEventListener('change', e => { state.sort = e.target.value; storageSet('sr.sort', state.sort); loadSongs(); });
   $('filtersBtn').addEventListener('click', () => $('filters').classList.toggle('hidden'));
-  const filterInputs = { fLanguage: 'language', fGenre: 'genre', fDecade: 'decade', fFolder: 'folder', fDuet: 'duet', fVideo: 'video' };
+  const filterInputs = { fLanguage: 'language', fGenre: 'genre', fDecade: 'decade', fFolder: 'folder', fDuet: 'duet', fVideo: 'video', fStars: 'stars' };
   for (const [id, key] of Object.entries(filterInputs)) {
     $(id).addEventListener('change', e => { state.filters[key] = e.target.value; updateFiltersBadge(); loadSongs(); });
   }

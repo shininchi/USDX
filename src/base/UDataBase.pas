@@ -163,6 +163,11 @@ type
 
       procedure SaveSongOptions(Song: TSong; Options: TSongOptions);
       function GetSongOptions(Song: TSong): TSongOptions;
+
+      // difficulty stars set by hand: "artist<tab>title" with the stars as object
+      procedure ReadSongStars(List: TStringList);
+      // 0 = none
+      procedure WriteSongStars(const Artist, Title: UTF8String; Stars: integer);
   end;
 
 var
@@ -324,6 +329,13 @@ begin
       ScoreDB.ExecSQL('ALTER TABLE ' + cUS_Songs + ' ADD COLUMN [LyricNextOutlineColor] TEXT NULL');
     end;
     
+    // difficulty stars set by hand, NULL = the measured ones
+    if not ScoreDB.ContainsColumn(cUS_Songs, 'Stars') then
+    begin
+      Log.LogInfo('adding column stars to "' + cUS_Songs + '"', 'TDataBaseSystem.Init');
+      ScoreDB.ExecSQL('ALTER TABLE ' + cUS_Songs + ' ADD COLUMN [Stars] INTEGER NULL');
+    end;
+
     //add column date to cUS-Scores
     if not ScoreDB.ContainsColumn(cUS_Scores, 'Date') then
     begin
@@ -1620,6 +1632,52 @@ begin
           Song.Artist, Song.Title]);
 
   end;
+
+procedure TDataBaseSystem.ReadSongStars(List: TStringList);
+var
+  TableData: TSQLiteUniTable;
+begin
+  if not Assigned(ScoreDB) then
+    Exit;
+  try
+    TableData := ScoreDB.GetUniTable('SELECT [Artist], [Title], [Stars] FROM [' + cUS_Songs + '] WHERE [Stars] > 0');
+    try
+      while not TableData.EOF do
+      begin
+        List.AddObject(TableData.FieldAsString(0) + #9 + TableData.FieldAsString(1),
+          TObject(PtrInt(TableData.FieldAsInteger(2))));
+        TableData.Next;
+      end;
+    finally
+      TableData.Free;
+    end;
+  except
+    on E: Exception do
+      Log.LogError(E.Message, 'TDataBaseSystem.ReadSongStars');
+  end;
+end;
+
+procedure TDataBaseSystem.WriteSongStars(const Artist, Title: UTF8String; Stars: integer);
+begin
+  if not Assigned(ScoreDB) or (Artist = '') or (Title = '') then
+    Exit;
+  try
+    if Stars <= 0 then
+      ScoreDB.ExecSQL('UPDATE [' + cUS_Songs + '] SET [Stars] = NULL WHERE [Artist] = ? AND [Title] = ?;',
+        [Artist, Title])
+    else
+    begin
+      ScoreDB.ExecSQL('INSERT INTO [' + cUS_Songs + '] ([Artist], [Title], [TimesPlayed]) ' +
+        'SELECT ?, ?, 0 WHERE NOT EXISTS (SELECT 1 FROM [' + cUS_Songs + '] WHERE [Artist] = ? AND [Title] = ?);',
+        [Artist, Title, Artist, Title]);
+      ScoreDB.ExecSQL('UPDATE [' + cUS_Songs + '] SET [Stars] = ? WHERE [Artist] = ? AND [Title] = ?;',
+        [Stars, Artist, Title]);
+    end;
+  except
+    on E: Exception do
+      Log.LogError(E.Message, 'TDataBaseSystem.WriteSongStars');
+  end;
+end;
 
 function TDataBaseSystem.GetSongOptions(Song: TSong): TSongOptions;
 var

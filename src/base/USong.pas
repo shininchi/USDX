@@ -110,6 +110,16 @@ type
     function VersionString: string;
   end;
 
+  // how hard the notes are to sing (UDifficulty)
+  TSongEffort = record
+    Known:  boolean;
+    Exact:  boolean; // the octave of the notes is the one of the voice
+    Median: integer; // usual tone, as written
+    Shift:  integer; // semitones to the octave it is most likely sung in
+    HighNotes: array[-1..1] of real; // there, an octave below and above
+    Rest:   real;    // all but the high notes
+  end;
+
   TSong = class
   private
     FileLineNo  : integer;  // line, which is read last, for error reporting
@@ -203,6 +213,11 @@ type
     OrderTyp:   integer; // type of sorting for this button (0=name)
     CatNumber:  integer; // Count of Songs in Category for Cats and Number of Song in Category for Songs
     VisibleIndex: integer;
+
+    Effort:      TSongEffort;
+    Stars:       integer; // difficulty from 1 to 3, 0 = unknown
+    StarsByHand: boolean;
+    StarsShown:  boolean; // already offered by the keys 1 to 3
 
     Base:       array[0..1] of integer;
     Rel:        array[0..1] of integer;

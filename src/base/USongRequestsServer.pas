@@ -614,6 +614,7 @@ begin
         Search.Decade := QueryInt('decade', 0);
         Search.Duet := QueryInt('duet', -1);
         Search.Video := QueryInt('video', -1);
+        Search.Stars := QueryInt('stars', 0);
         Search.Sort := ARequest.QueryFields.Values['sort'];
         Search.Offset := QueryInt('offset', 0);
         Search.Limit := QueryInt('limit', 60);
@@ -622,7 +623,7 @@ begin
       else if (Pos('/api/songs/', URLPath) = 1) and (Method = 'GET') then
       begin
         Id := StrToIntDef(Copy(URLPath, Length('/api/songs/') + 1, MaxInt), -1);
-        JSON := SongRequests.SongJSON(Id, UserId);
+        JSON := SongRequests.SongJSON(Id, UserId, Admin);
         if JSON = '' then
           SendError(AResponse, 404, 'not_found')
         else
@@ -706,6 +707,8 @@ begin
           SendJSON(AResponse, 200, SongRequests.MicsJSON(''))
         else if (URLPath = '/api/admin/mic') and (Method = 'POST') then
           SendResult(AResponse, SongRequests.AdminSetMic(BodyInt('n'), BodyStr('name')))
+        else if (URLPath = '/api/admin/stars') and (Method = 'POST') then
+          SendResult(AResponse, SongRequests.AdminSetStars(BodyInt('id'), BodyInt('stars')))
         else if (URLPath = '/api/admin/settings') and (Method = 'POST') then
         begin
           if Body = nil then

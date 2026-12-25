@@ -70,13 +70,20 @@ Hipótesis:
 - Cortes de radio o pilas: en las dos primeras canciones los inalámbricos sacaron 7600-8100 puntos y luego bajaron. No encaja con un retraso grande y constante.
 
 ## 8. Dificultad de las canciones
-- [ ] 1, 2 o 3 estrellas por canción, calculadas a partir de las notas.
-- [ ] Teclas 1, 2 y 3 en la selección: canción aleatoria de esa dificultad dentro del filtro actual.
-- [ ] Cancionero: filtro por estrellas y estrellas en la información de la canción.
-- [ ] Por valorar: estrellas en la carátula del listado.
-- [ ] Corregir a mano las estrellas de una canción (decidido: sí); lo corregido manda sobre el cálculo.
+- [x] 1, 2 o 3 estrellas por canción, calculadas a partir de las notas.
+- [x] Teclas 1, 2 y 3 en la selección: canción aleatoria de esa dificultad dentro del filtro actual.
+- [x] Cancionero: filtro por estrellas y estrellas en la información de la canción.
+- [x] Por valorar: estrellas en la carátula del listado.
+- [x] Corregir a mano las estrellas de una canción (decidido: sí); lo corregido manda sobre el cálculo.
 
-Hoy no existe: la dificultad del juego es la del jugador (Fácil/Medio/Difícil), no la de la canción. Las teclas 1-3 usan los comodines, que son del modo fiesta.
+Hecho el 25-12 en `UDifficulty.pas`, probado en una copia aislada e instalado. Coincide con el prototipo en 1208 de 1210 canciones; las otras dos son las medidas con la voz.
+- 1, 2 y 3: canción aleatoria de esa dificultad; en la lista de categorías, entre todas. No repite hasta agotarlas.
+- Mayúsculas + 1, 2 o 3: corregir a mano la canción seleccionada. Mayúsculas + 0: volver al cálculo.
+- Cancionero: filtro, estrellas en carátula y ficha. En la ficha, un admin las cambia tocándolas.
+- Las correcciones se guardan en la columna `Stars` de `us_songs`.
+- [x] Puestas a mano: «La salvación» (1) y «Vivir así es morir de amor» (3).
+
+Antes no existía: la dificultad del juego es la del jugador (Fácil/Medio/Difícil), no la de la canción. Las teclas 1-3 usan los comodines, que son del modo fiesta.
 
 Prototipo (`generator-lab/dificultad.py`, 1210 ficheros). Reparto: 40 % con 1 estrella, 35 % con 2 y 25 % con 3. De 9 puntos posibles, 6,5 dependen de las notas altas:
 - 3: tiempo cantado en Re#4 o más (tono 15 del chart; máximo con el 40 % de la canción).

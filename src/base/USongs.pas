@@ -166,6 +166,7 @@ uses
   StrUtils,
   SDL2,
   UCommandLine,
+  UDifficulty,
   UFiles,
   UGraphic,
   UMain,
@@ -321,6 +322,8 @@ begin
     if fTotalSongsToLoad > 0 then
       UpdateSongLoadingProgress(true);
 
+    RateSongs(SongList);
+
     if assigned(CatSongs) then
       CatSongs.Refresh;
 
@@ -461,7 +464,10 @@ begin
   Song := TSong.Create(FilePath);
 
   if Song.Analyse(false, false, false, false, 0, Params.CheckSongs) then
-    SongList.Add(Song)
+  begin
+    MeasureSong(Song);
+    SongList.Add(Song);
+  end
   else
   begin
     Log.LogError('AnalyseFile failed for "' + FilePath.ToNative + '".');

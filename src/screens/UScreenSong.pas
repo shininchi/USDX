@@ -287,6 +287,12 @@ type
       // after opening a folder: moves from its first song to a random one,
       // when the options say so
       procedure SelectOpeningSong;
+      // a random song with these difficulty stars, of the list shown or, in
+      // the list of categories, of them all
+      procedure SelectRandomStars(Stars: integer);
+      // the difficulty of the selected song set by hand, 0 = the measured one
+      procedure SetStars(Stars: integer);
+      procedure DrawCoverStars;
       procedure SelectCatSong(Target: integer); // selects CatSongs.Song[Target] in any category
       procedure SetJoker;
       procedure SetStatics;
@@ -336,6 +342,7 @@ implementation
 
 uses
   UAudioPlaybackBase,
+  UDifficulty,
   UGraphic,
   UHelp,
   ULog,
@@ -1408,51 +1415,18 @@ begin
           if (Mode = smNormal) and (CatSongs.Song[Interaction].isDuet) then
             DuetChange := not DuetChange;
         end;
-      SDLK_1:
-        begin //Joker
-          if (SDL_ModState = KMOD_LSHIFT) then
-          begin
-          end
-          else
-          begin
-            if (SDL_ModState = KMOD_LCTRL) then
-            begin
-            end
-            else
-              DoJoker(0, SDL_ModState);
-            end;
-        end;
-
-      SDLK_2:
-        begin //Joker
-          if (SDL_ModState = KMOD_LSHIFT) then
-          begin
-          end
-          else
-          begin
-            if (SDL_ModState = KMOD_LCTRL) then
-            begin
-            end
-            else
-              DoJoker(1, SDL_ModState);
-          end;
-
-        end;
-
-      SDLK_3:
-        begin //Joker
-          if (SDL_ModState = KMOD_LSHIFT) then
-          begin
-          end
-          else
-          begin
-            if (SDL_ModState = KMOD_LCTRL) then
-            begin
-            end
-            else
-              DoJoker(2, SDL_ModState);
-          end;
-      end;
+      SDLK_0:
+        if ((SDL_ModState and (KMOD_LSHIFT + KMOD_RSHIFT)) <> 0) and FreeListMode then
+          SetStars(0);
+      SDLK_1, SDLK_2, SDLK_3:
+        // jokers of the party mode; else a song of that difficulty, or with
+        // shift the difficulty of the selected song
+        if not FreeListMode then
+          DoJoker(PressedKey - SDLK_1, SDL_ModState)
+        else if (SDL_ModState and (KMOD_LSHIFT + KMOD_RSHIFT)) <> 0 then
+          SetStars(PressedKey - SDLK_1 + 1)
+        else if SDL_ModState = 0 then
+          SelectRandomStars(PressedKey - SDLK_1 + 1);
     end;
   end; // if (PressedDown)
 end;
@@ -3403,6 +3377,8 @@ begin
     fCurrentVideo.Draw;
   end;
 
+  DrawCoverStars;
+
   // duet names
   if (CatSongs.Song[Interaction].isDuet) then
     ColorDuetNameSingers();
@@ -3935,6 +3911,105 @@ begin
 
   AudioPlayback.PlaySound(SoundLib.Change);
   SetScrollRefresh;
+end;
+
+procedure TScreenSong.SelectRandomStars(Stars: integer);
+var
+  I, Target, Count, Round: integer;
+  InList: boolean;
+begin
+  if CatSongs.VisibleSongs = 0 then
+    Exit;
+  InList := false;
+  for I := 0 to High(CatSongs.Song) do
+    if CatSongs.Song[I].Visible and not CatSongs.Song[I].Main then
+    begin
+      InList := true;
+      Break;
+    end;
+
+  // each song comes up once before any of them does again
+  Target := -1;
+  for Round := 1 to 2 do
+  begin
+    Count := 0;
+    for I := 0 to High(CatSongs.Song) do
+      if not CatSongs.Song[I].Main and (CatSongs.Song[I].Visible or not InList) and
+         (CatSongs.Song[I].Stars = Stars) and not CatSongs.Song[I].StarsShown and
+         (I <> Interaction) then
+        begin
+          Inc(Count);
+          if Random(Count) = 0 then
+            Target := I;
+        end;
+    if Target >= 0 then
+      Break;
+    for I := 0 to High(CatSongs.Song) do
+      if (CatSongs.Song[I].Visible or not InList) and (CatSongs.Song[I].Stars = Stars) then
+        CatSongs.Song[I].StarsShown := false;
+  end;
+  if Target < 0 then
+  begin
+    SongRequestsShowNotice(Format(Language.Translate('SONG_STARS_NONE'), [Stars]));
+    Exit;
+  end;
+
+  CatSongs.Song[Target].StarsShown := true;
+  if InList then
+  begin
+    OnSongDeSelect;
+    SkipTo(CatSongs.VisibleIndex(Target), Target, CatSongs.VisibleSongs);
+    AudioPlayback.PlaySound(SoundLib.Change);
+    SetScrollRefresh;
+  end
+  else
+    SelectCatSong(Target);
+end;
+
+procedure TScreenSong.SetStars(Stars: integer);
+var
+  Song: TSong;
+  Text: UTF8String;
+begin
+  if (CatSongs.VisibleSongs = 0) or CatSongs.Song[Interaction].Main then
+    Exit;
+  Song := CatSongs.Song[Interaction];
+  SetSongStars(Song.Artist, Song.Title, Stars);
+  if Stars > 0 then
+    Text := Language.Translate('SONG_STARS_SET')
+  else
+    Text := Language.Translate('SONG_STARS_AUTO');
+  SongRequestsShowNotice(Song.Artist + ' - ' + Song.Title + ': ' + Format(Text, [Song.Stars]));
+end;
+
+// the difficulty on a lower corner of the covers; on the one the next cover
+// towards the middle does not hide
+procedure TScreenSong.DrawCoverStars;
+var
+  I: integer;
+  Size, L: single;
+begin
+  if CatSongs.VisibleSongs = 0 then
+    Exit;
+  if TSongMenuMode(Ini.SongMenu) <> smRoulette then
+  begin
+    if not CatSongs.Song[Interaction].Main then
+      with Theme.Song.Cover do
+        DrawStars(SelectX + SelectW * 0.03, SelectY + SelectH * 0.97 - SelectW * 0.09, SelectW * 0.09,
+          CatSongs.Song[Interaction].Stars);
+    if TSongMenuMode(Ini.SongMenu) = smList then
+      Exit;
+  end;
+  for I := 0 to High(Button) do
+    if Button[I].Visible and not CatSongs.Song[I].Main then
+    begin
+      Size := Button[I].W * 0.09;
+      L := Button[I].X + Size * 0.4;
+      if (TSongMenuMode(Ini.SongMenu) = smRoulette) and
+         (Button[I].X + Button[I].W / 2 > Theme.Song.Cover.X + Theme.Song.Cover.W / 2 + 1) then
+        L := Button[I].X + Button[I].W - Size * (MAX_STARS + 0.4);
+      DrawStars(L, Button[I].Y + Button[I].H - Size * 1.4, Size, CatSongs.Song[I].Stars, Button[I].Texture.Alpha);
+    end;
 end;
 
 procedure TScreenSong.SelectOpeningSong;
