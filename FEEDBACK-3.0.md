@@ -111,7 +111,8 @@ Resultado (confirmado por quien las ha cantado en los casos marcados con *):
 
 Límite: muchos charts están escritos en otra octava, o la mezclan. Suponerla por el artista falla: «La salvación» subía a 3 y «Vivir así es morir de amor» se quedaba en 2 (el chart dice 7 % de notas altas; la voz, 65 % en el fragmento medido).
 - Decidido el 25-12: por ahora, las estrellas salen de los charts, más las canciones ya medidas y las corregidas a mano.
-- [ ] Más adelante, medir la voz real de toda la biblioteca: separar 100 s de cada canción y sacar el tono (`generator-lab/dificultad_voz.py`). Unos 17 s por canción, unas 6-7 horas en total. Donde no haya medida, el chart.
+- [x] Medir la voz real de toda la biblioteca (30-12): 1210 ficheros. Por ser de mujer o de niño, una voz aguda no es más difícil: para ellas lo alto empieza 6 semitonos más arriba. Las infantiles y los villancicos pueden bajar, pero no subir.
+- Las estrellas medidas van en `game/resources/stars.txt` (1102 canciones). Las demás, y las 59 de medida dudosa, salen del chart. Lo puesto a mano manda.
 - Medidas ya: «In the army now» y «Pacto entre caballeros» sí se cantan en la octava aguda.
 
 Mide el esfuerzo de cantar, no los puntos que se sacan: apenas se relaciona con vuestras puntuaciones (0,10).

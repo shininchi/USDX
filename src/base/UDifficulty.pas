@@ -35,8 +35,11 @@ unit UDifficulty;
  * measured (a .pitch file next to the song); else it is guessed from the
  * usual range of singers and from the other songs of the artist.
  *
- * The stars set by hand are kept in the score database and win over the
- * measured ones.
+ * For the songs of resources/stars.txt the voice itself was measured, with
+ * the high notes counted by the kind of voice: women and children sing higher
+ * without more effort. Those stars win over the ones worked out here.
+ *
+ * The stars set by hand are kept in the score database and win over all.
  *}
 
 interface
@@ -71,6 +74,7 @@ uses
   UDataBase,
   ULog,
   UPath,
+  UPathUtils,
   URenderer,
   USongRequests,
   USongs;
@@ -276,6 +280,38 @@ begin
       Result := Result + Song.ArtistASCII[I];
 end;
 
+// artist, tab and title -> stars, of the songs whose voice was measured
+procedure ReadMeasuredStars(List: TStringList);
+var
+  FileName: IPath;
+  StarsFile: TTextFileStream;
+  Line: AnsiString;
+  Stars: integer;
+begin
+  FileName := ResourcesPath.Append('stars.txt');
+  if not FileName.IsFile then
+    Exit;
+  try
+    StarsFile := TMemTextFileStream.Create(FileName, fmOpenRead);
+    try
+      while StarsFile.ReadLine(Line) do
+      begin
+        Line := TrimRight(Line);
+        if (Length(Line) < 5) or (Line[1] = '#') or (Line[Length(Line) - 1] <> #9) then
+          Continue;
+        Stars := Ord(Line[Length(Line)]) - Ord('0');
+        if Stars in [1..MAX_STARS] then
+          List.AddObject(Copy(Line, 1, Length(Line) - 2), TObject(PtrInt(Stars)));
+      end;
+    finally
+      StarsFile.Free;
+    end;
+  except
+    on E: Exception do
+      Log.LogError(E.Message, 'ReadMeasuredStars');
+  end;
+end;
+
 function CompareTones(A, B: Pointer): integer;
 begin
   Result := PtrInt(A) - PtrInt(B);
@@ -285,6 +321,7 @@ procedure RateSongs(List: TList);
 var
   Artists: TStringList; // key -> TList with the usual tone of each song
   ByHand:  TStringList; // artist and title -> stars
+  Measured: TStringList; // the same
   Song:    TSong;
   Tones:   TList;
   I, S, Best, Index: integer;
@@ -292,12 +329,16 @@ var
 begin
   Artists := TStringList.Create;
   ByHand := TStringList.Create;
+  Measured := TStringList.Create;
   try
     Artists.Sorted := true;
     ByHand.CaseSensitive := true;
     ByHand.Sorted := true;
     if DataBase <> nil then
       DataBase.ReadSongStars(ByHand);
+    Measured.CaseSensitive := true;
+    Measured.Sorted := true;
+    ReadMeasuredStars(Measured);
 
     for I := 0 to List.Count - 1 do
     begin
@@ -338,6 +379,8 @@ begin
         Effort := Song.Effort.HighNotes[Best] + Song.Effort.Rest;
         Song.Stars := 1 + Ord(Effort > TWO_STARS) + Ord(Effort > THREE_STARS);
       end;
+      if Measured.Find(Song.Artist + #9 + Song.Title, Index) then
+        Song.Stars := PtrInt(Measured.Objects[Index]);
       Song.StarsByHand := ByHand.Find(Song.Artist + #9 + Song.Title, Index);
       if Song.StarsByHand then
         Song.Stars := PtrInt(ByHand.Objects[Index]);
@@ -347,6 +390,7 @@ begin
       Artists.Objects[I].Free;
     Artists.Free;
     ByHand.Free;
+    Measured.Free;
   end;
   if SongRequests <> nil then
     SongRequests.RefreshStars;

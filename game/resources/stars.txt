@@ -1,0 +1,1103 @@
+# Stars of songs whose voice was measured, see UDifficulty.pas: artist, title, stars (tabs)
+A-ha	Take on me	3
+ABBA	Chiquitita	3
+ABBA	Dancing queen	3
+ABBA	Felicidad	2
+ABBA	Fernando	1
+ABBA	Gimme! gimme! gimme! (A man after midnight)	1
+ABBA	Mamma mia	1
+ABBA	Take a chance on me	2
+ABBA	Waterloo	3
+Abraham Mateo y Ana Mena	Quiero decirte	2
+AC/DC	Back in black (Live)	3
+AC/DC	Hells bells (Live)	2
+AC/DC	Jailbreak (Live)	3
+AC/DC	Shoot to thrill (Live)	3
+AC/DC	T.N.T. (Live)	3
+Adele	Rolling in the deep	3
+Adele	Someone like you	2
+Aerosmith	I don't want to miss a thing	3
+Aerosmith	Sweet emotion	3
+Aerosmith	Walk this way	3
+Aitana	Superestrella	2
+Aitana y Nicki Nicole	Formentera	2
+Al Bano y Romina Power	Felicidad	1
+Aladdín	El rey del bazar	2
+Aladdín	Príncipe Alí	3
+Aladdín	Un genio genial	3
+Aladdín	Un mundo ideal	2
+Alarma	Frío	3
+Alaska	Abracadabra	1
+Alaska y Dinarama	A quién le importa	1
+Alaska y Dinarama	Cómo pudiste hacerme esto a mí	1
+Alaska y Dinarama	Ni tú ni nadie	1
+Alaska y Dinarama	Perlas ensangrentadas	1
+Alaska y Dinarama	Rey del Glam	1
+Alaska y Dinarama	Un hombre de verdad	2
+Alaska y los Pegamoides	Bailando	1
+Alba Reche	La llorona	2
+Alejandro Sanz	Amiga mía	3
+Alejandro Sanz	Corazón partío	2
+Alejandro Sanz	Y, ¿si fuera ella?	3
+Aleks Syntek y Ana Torroja	Duele el amor	1
+Aleks Syntek y David Summers	El ataque de las chicas cocodrilo	3
+Alfred J. Kwak	Salpica, chapotea	1
+Alice Cooper	Poison	3
+Alice Cooper	School's out (Live)	3
+Amaral	Cómo hablar	1
+Amaral	Días de verano	2
+Amaral	El universo sobre mí	2
+Amaral	Marta, Sebas, Guille y los demás	1
+Amaral	Revolución	3
+Amaral	Sin ti no soy nada	2
+Amistades Peligrosas	Estoy por ti	1
+Amy Winehouse	Back to black	1
+Amy Winehouse	Rehab	1
+Amy Winehouse	Tears dry on their own	1
+Ana Belén y Víctor Manuel	Contamíname	2
+Ana Belén y Víctor Manuel	La Puerta de Alcalá	1
+Ana Guerra y Aitana Ocaña	Lo malo	2
+Andy y Lucas	Quiéreme	3
+Andy y Lucas	Son de amores	1
+Andy y Lucas	Tanto la quería	2
+Antonio Flores	No dudaría	2
+Antonio Machín	Angelitos negros	2
+Antonio Machín	Dos gardenias	2
+Antonio Machín	El manisero	2
+Antonio Molina	Soy minero	3
+Antonio Orozco	Devuélveme la vida	3
+Aqua	Barbie girl	2
+Arctic Monkeys	505	1
+Arctic Monkeys	Arabella	2
+Arctic Monkeys	Brianstorm	1
+Arctic Monkeys	Do I wanna know	1
+Arctic Monkeys	R U mine	2
+Arde Bogotá	Antiaéreo	2
+Arde Bogotá	Bigger Splash	1
+Arde Bogotá	Cariño	1
+Arde Bogotá	Cowboys de la A3	1
+Arde Bogotá	Exoplaneta	1
+Arde Bogotá	Flores de venganza	1
+Arde Bogotá	Hervidero	1
+Arde Bogotá	Instrucciones	2
+Arde Bogotá	La salvación	1
+Arde Bogotá	La torre Picasso	1
+Arde Bogotá	Los perros	1
+Arde Bogotá	Olivos	2
+Arde Bogotá	Qué vida tan dura	1
+Arde Bogotá	Virtud y castigo	1
+Aretha Franklin	Respect	3
+Ariana Grande	No tears left to cry	3
+Audioslave	Like a stone	3
+Azúcar Moreno	Bandido	2
+Azúcar Moreno	Sólo se vive una vez	2
+Baccara	Sorry I'm a lady	3
+Backstreet Boys	Everybody (Backstreet's back)	3
+Backstreet Boys	I want it that way	3
+Barricada	En blanco y negro	1
+Barón Rojo	Los rockeros van al infierno	3
+Beastie Boys	(You gotta) fight for your right (To party)	3
+Bee Gees	How deep is your love	1
+Bee Gees	Stayin' alive	3
+Bee Gees	Tragedy	3
+Ben E. King	Stand by me	3
+Bertín Osborne	Como un vagabundo	1
+Beth	Dime	2
+Betty Missiego	Su canción	1
+Beyoncé	Single ladies (Put a ring on it)	2
+Billy Idol	Dancing with myself	1
+Billy Idol	Rebel yell	3
+Billy Idol	White wedding	3
+Billy Joel	Uptown girl	3
+Billy Ray Cyrus	Achy breaky heart	2
+Bizarrap & Shakira	Bzrp Music Sessions, Vol. 53	3
+Blancanieves	Hi-ho	3
+Blondie	Call me	3
+Blondie	One way or another	1
+Blue Swede	Hooked on a feeling	3
+Blur	Song 2	3
+Bob Dylan	Knockin' on Heaven's door	1
+Bob Marley	No woman no cry	3
+Bob Marley & the Wailers	Could you be loved	3
+Bon Jovi	It's my life	3
+Bon Jovi	Livin' on a prayer	3
+Bon Jovi	You give love a bad name	3
+Boney M	Daddy cool	1
+Boney M	Feliz Navidad	1
+Britney Spears	Baby one more time	1
+Britney Spears	Oops! I did it again	2
+Bruce Springsteen	Dancing in the dark	3
+Bruno Mars	24K magic	3
+Bruno Mars	Marry you	3
+Bruno Mars	That's what I like	3
+Bruno Mars	The lazy song	3
+Bruno Mars	Versace on the floor	3
+Bruno Mars	When I was your man	3
+Bunbury	Hay muy poca gente	1
+Burning	¿Qué hace una chica como tú en un sitio como este?	1
+Café Quijano	La Lola	1
+Café Quijano	La taberna del Buda	1
+Café Quijano	Nada de ná	1
+Caillou	Caillou	1
+Cake	I will survive	1
+Camela	Cuando zarpa el amor	1
+Camela	Lágrimas de amor (En directo)	1
+Camilo Sesto	Algo de mí	3
+Camilo Sesto	Algo más	3
+Camilo Sesto	Amor... Amar	3
+Camilo Sesto	Con el viento a tu favor	3
+Camilo Sesto	Donde estés, con quien estés	2
+Camilo Sesto	Getsemaní	2
+Camilo Sesto	Jamás	3
+Camilo Sesto	Melina	3
+Camilo Sesto	Mi mundo tú	3
+Camilo Sesto	Perdóname	3
+Camilo Sesto	Vivir así es morir de amor	3
+Camilo Sesto	¿Quieres ser mi amante?	3
+Campeones Oliver y Benji	Oliver y Benji	1
+Campeones Oliver y Benji	Oliver y Benji (TV)	1
+Canal Sur	Navidad en Canal Sur (2010)	2
+Candy Candy - Susana Klein	Candy Candy	1
+Candy Candy - Susana Klein	Gira carrusel	2
+Cantajuego - Grupo Encanto	Soy una taza	1
+Carlos Ares	Collar	2
+Carlos Ares	Con un solo dedo	2
+Carlos Ares	La boca del lobo	3
+Carlos Ares	Peregrino	3
+Carlos Ares	Rocíos	1
+Carlos Baute	Quién te quiere como yo	2
+Carlos Baute	Te regalo	3
+Carlos Baute y Marta Sánchez	Colgando en tus manos	3
+Carlos Gardel	Volver	1
+Carlos Rivera	Recuérdame	3
+Carlos Vives y Shakira	La bicicleta	1
+Carly Rae Jepsen	Call me maybe	2
+Carolina Vázquez	Su estrella brillará (TV)	2
+Cascada	Last Christmas	1
+Cecilia	Dama, Dama	1
+Cecilia	Un ramito de violetas	1
+Celia Cruz	La vida es un carnaval	1
+Celtas Cortos	20 de abril	1
+Celtas Cortos	Cuéntame un cuento	1
+Celtas Cortos	La senda del tiempo	1
+Celtas Cortos	Retales de una vida	1
+Celtas Cortos	Tranquilo majete	1
+Chanel	SloMo	1
+Chayanne	Humanos a Marte	1
+Chayanne	Madre Tierra (Oye)	3
+Chayanne	Salomé	2
+Cheap Trick	Surrender (Live)	3
+Chenoa	Cuando tú vas	1
+Chenoa	Rutinas	2
+Chenoa	Todo irá bien	2
+Chicho Terremoto - Lola Lola	Chicho terremoto	1
+Chimo Bayo	Así me gusta a mí	1
+Chip y chop - Princessa	Chip y chop	2
+Chocolate	Mayonesa	1
+Christina y los Subterráneos	Voy en un coche	1
+Christophe	Aline	2
+Chuck Berry	You never can tell	1
+Cola-Cao	Canción del negrito (La canción del Cola-Cao)	1
+Coldplay	Paradise	3
+Coldplay	Speed of sound	3
+Coldplay	The scientist	3
+Coldplay	Viva la vida	3
+Conchita	Nada que perder	1
+Conchita Bautista	Estando contigo	3
+Conchita Velasco	Chica ye-ye	2
+Coti	Antes que ver el sol	1
+Coz	Las chicas son guerreras	1
+Cristian Castro	Azul	3
+Culture Club	Karma chameleon	2
+Cyndi Lauper	Girls just wanna have fun	3
+Cómplices	Es por ti	2
+D'Artacan y los tres mosqueperros - Popitos	D'Artacan y los tres mosqueperros	1
+Daddy Yankee con Snow	Con calma	2
+Daft Punk	Get lucky	3
+Daniel Diges	Algo pequeñito	3
+Daniela Romo	Yo no te pido la luna	2
+Danny Daniel	Por el amor de una mujer	2
+Danza Invisible	Sabor de amor	2
+David Bisbal	Ave María	3
+David Bisbal	Bulería	3
+David Bisbal	Corazón latino	3
+David Bisbal	El burrito sabanero	1
+David Bisbal	Esclavo de sus besos	3
+David Bisbal	Quién me iba a decir	3
+David Bisbal	Silencio	3
+David Bowie	Heroes	3
+David Bowie	Let's dance	2
+David Bowie	Life on Mars?	3
+David Bowie	Rebel rebel	2
+David Bowie	Space oddity	2
+David Bowie	Starman	2
+David Bowie	Suffragette city	2
+David Bustamante	Devuélveme la vida	3
+David Bustamante	No soy un superman	3
+David Bustamante y Àlex Casademunt	Dos hombres y un destino	3
+David Civera	Que la detengan	1
+David el gnomo	Soy un gnomo	1
+David el gnomo	Swift el zorro	1
+David Otero	Una vez más	2
+Deep Purple	Highway star	3
+Deep Purple	Smoke on the water	3
+Delfín Hasta El Fin, La Tigresa del Oriente y Wendy Sulca	En tus tierras bailaré	2
+Depeche Mode	Everything counts	1
+Depeche Mode	It's no good	1
+Depeche Mode	Personal Jesus	1
+Desireless	Voyage voyage	1
+Detective Conan - The High-Lows	Mune ga doki doki (TV)	2
+Diego Torres	Color esperanza	1
+Digimon	Digimon	1
+Digimon	Digimon 02	1
+Dire Straits	Money for nothing	3
+Dire Straits	Sultans of swing	1
+Doraemon	Los niños de la Tierra	1
+Doraemon	Ojalá mis sueños	1
+Doraemon	Sueño hecho realidad	1
+Doris Day	Whatever will be, will be (Que sera, sera)	2
+Dover	Devil came to me	3
+Dover	Let me out	3
+Dover	Serenade	2
+Dragon Ball - Jordi Vila	Dragon Ball	1
+Dragon Ball GT	Ven, ven	1
+Dragon Ball Super	Chouzetsu☆Dynamic! (TV)	1
+Dragon Ball Super	Limit Break x Survivor (TV)	3
+Dragon Ball Z	Luz, fuego, destrucción	2
+Dragones y mazmorras - Dulces	Dragones y mazmorras	1
+Duncan Dhu	Cien gaviotas	1
+Duncan Dhu	En algún lugar	1
+Duncan Dhu	Una calle de París	1
+Dúo Dinámico	Perdóname	3
+Dúo Dinámico	Quisiera ser	2
+Dúo Dinámico	Resistiré	2
+Dúo Dinámico	¡Oh, Carol!	3
+Ed Sheeran	Shape of you	1
+Edurne	Amores dormidos	2
+Efecto Pasillo	Cuando me siento bien	2
+Efecto Pasillo	Pan y mantequilla	2
+Ejecutivos Agresivos	Mari Pili	2
+El Arrebato	Búscate un hombre que te quiera	3
+El Arrebato	Himno del centenario del Sevilla F.C.	2
+El Barrio	Ángel malherido	2
+El Canto del Loco	Besos	1
+El Canto del Loco	Insoportable	2
+El Canto del Loco	Volverá	2
+El Canto del Loco	Ya nada volverá a ser como antes	2
+El Canto del Loco	Zapatillas	1
+El Fary	El morito Juan	3
+El Fary	El toro guapo	3
+El Hormiguero	Vete a dormir	1
+El Koala	Opá, yo viazé un corrá	3
+El Libro de la Selva	Busca lo más vital	1
+El Libro de la Selva	Quiero ser como tú	3
+El Payaso	Vivo con tu madre	2
+El Rey León	Hakuna matata	2
+El Rey León	Voy a ser El Rey León	2
+El Sueño de Morfeo	Nunca volverá	2
+El Sueño de Morfeo	Para toda la vida	3
+El Último de la Fila	Como un burro amarrado a la puerta del baile	2
+El Último de la Fila	Cuando el mar te tenga	3
+El Último de la Fila	Insurrección	3
+Ella Baila Sola	Cómo repartimos los amigos	1
+Ella Baila Sola	Lo echamos a suertes	1
+Elton John	Don't let the sun go down on me	3
+Elton John	I'm still standing	3
+Elvis Crespo	Suavemente	2
+Elvis Presley	Don't be cruel	1
+Elvis Presley	Jailhouse rock	2
+Elvis Presley	Love me tender	1
+Elvis Presley	Suspicious minds	1
+Elvis Presley	Viva Las Vegas	2
+Elvis Presley	You were always on my mind	2
+Emilia feat. Te Vaka	Al final (De "Disney Moana 2")	2
+Encanto	La familia Madrigal	1
+Encanto	No se habla de Bruno	1
+Encarnita Polo	Paco, Paco, Paco	1
+Enredados - Carmen López, Toni Mateo y otros	Mi sueño es	1
+Enrique Iglesias feat. Wisin	Duele el corazón	2
+Enrique Iglesias, Descemer Bueno y Gente de Zona	Bailando	3
+Enrique y Ana	Super disco chino	1
+Eros Ramazzotti	La cosa más bella	2
+Estopa	Cacho a cacho	1
+Estopa	El del medio de Los Chichos	2
+Estopa	La raja de tu falda	1
+Estopa	Pastillas de freno	1
+Estopa	Tu calorro	1
+Estopa	Vino tinto	1
+Europe	Carrie	3
+Europe	Final countdown	3
+Evanescence	Bring me to life	3
+Extremoduro	So payaso	1
+Fangoria	Dramas y comedias	1
+Fangoria	No sé qué me das	1
+Fangoria	Retorciendo palabras	1
+Fernando Esteso	La Ramona	1
+Fito y Fitipaldis	La casa por el tejado	2
+Fito y Fitipaldis	Me equivocaría otra vez	1
+Fito y Fitipaldis	Por la boca vive el pez	3
+Foo Fighters	The pretender	3
+Francisco	Latino	2
+Frank Sinatra	My way	2
+Frank Sinatra	New York, New York	2
+Franz Ferdinand	Do you want to	3
+Franz Ferdinand	Take me out	3
+Frozen - Demi Lovato	Let it go	2
+Frozen - Kristen Bell, Agatha Lee Monn & Katie Lopez	Do you want to build a snowman?	1
+Frozen - Martina Stoessel	Libre soy	2
+Frozen - Miguel Antelo	En verano	3
+Frozen - Naima Barroso, Emma Amselem & Carmen López	Hazme un muñeco de nieve	1
+Fórmula Abierta	Te quiero más	2
+Fórmula V	Cuéntame	3
+Fórmula V	Eva María	3
+Gabinete Caligari	Camino Soria	1
+Gabinete Caligari	Cuatro rosas	1
+Gabinete Caligari	El calor del amor en un bar	1
+Gabinete Caligari	La culpa fue del cha-cha-chá	1
+GALA	Freed from desire	1
+Garfield y sus Amigos	Amigo es	1
+Gema Carballedo	¡Es Ladybug! (TV)	2
+Gente de Zona y Marc Anthony	La gozadera	3
+Georgie Dann	La barbacoa	1
+Gipsy Kings	Bamboleo	3
+Gipsy Kings	Volare	3
+Gloria Estefan	Mi tierra	1
+Gloria Estefan	Oye (Pablo Flores Spanish Radio Edit)	1
+Golpes Bajos	No mires a los ojos de la gente	3
+Gorillaz	Clint Eastwood	1
+Gorillaz	Feel good Inc.	2
+Gorillaz feat. Shaun Ryder	Dare	1
+Grease (John Travolta & Olivia Newton-John)	You're the one that I want	3
+Green Day	Basket case	2
+Green Day	Boulevard of broken dreams	1
+Green Day	Holiday	3
+Green Day	Wake me up when September ends	1
+Green Day	When I come around	1
+Guns N' Roses	November rain	3
+Guns N' Roses	Sweet child o' mine	3
+Guns N' Roses	Welcome to the jungle	3
+Haddaway & Jim Carrey & The Roxbury Guys	What is love	2
+Heart	Barracuda	3
+Heidi	Abuelito, dime tú	3
+Henry Méndez	El tiburón (The Shark)	2
+Hombres G	Chico, tienes que cuidarte	2
+Hombres G	Devuélveme a mi chica	3
+Hombres G	Lo noto	2
+Hombres G	Marta tiene un marcapasos	2
+Hombres G	No te escaparás	1
+Hombres G	Venezia	3
+Hombres G	Voy a pasármelo bien	3
+Hora de aventuras - Templeton	Hora de aventuras	3
+Huey Lewis & the News	The power of love	3
+Héctor Estrada	Peaches (De "Super Mario Bros: La Película")	3
+Héroes del Silencio	Avalancha	3
+Héroes del Silencio	Entre dos tierras	2
+Héroes del Silencio	Iberia sumergida	3
+Héroes del Silencio	La chispa adecuada	2
+Héroes del Silencio	Maldito duende	2
+Héroes del Silencio	Mar adentro	3
+Imagine Dragons	Believer	3
+Imagine Dragons	Bones	3
+Imagine Dragons	Demons	2
+Imagine Dragons	Follow you	2
+Imagine Dragons	On top of the world	2
+Imagine Dragons	Radioactive	3
+Imagine Dragons	Sharks	1
+Imagine Dragons	Thunder	1
+Imagine Dragons	Warriors	3
+Imagine Dragons	Whatever it takes	1
+Incubus	Wish you were here	2
+Isabel Pantoja	Así fue	3
+Isabel Pantoja	Marinero de luces	2
+Isabel Pantoja	No me quieras tanto	1
+Isidoro y los gatos Cadillac	Isidoro	1
+Iván	Baila	2
+Iván	Fotonovela	3
+Iván	Sin amor	1
+Iván	Te quiero tanto	3
+IZAL	La mujer de verde	2
+Jaime Urrutia con Andrés Calamaro, Loquillo y Bunbury	¿Dónde estás?	1
+James Brown	Get up (I feel like being like a sex machine)	2
+James Brown	I feel good	3
+Jamiroquai	Cosmic girl	3
+Jarabe de Palo	Bonito	1
+Jarabe de Palo	Depende	1
+Jarabe de Palo	El lado oscuro	1
+Jarabe de Palo	Humo	1
+Jarabe de Palo	La flaca	1
+Jeanette	Porque te vas	1
+Jeanette	Soy rebelde	2
+Jeans	Yo no te pido la luna	1
+Jet	Are you gonna be my girl	3
+Joan Jett	Bad reputation	2
+Joan Jett & the Blackhearts	I love rock n' roll	1
+Joan Manuel Serrat	Canción infantil	1
+Joan Manuel Serrat	Cantares	1
+Joan Manuel Serrat	Mediterráneo	1
+Joan Manuel Serrat	Penélope	1
+Joan Manuel Serrat	Señora	1
+Joaquín Sabina	19 días y 500 noches	1
+Joaquín Sabina	El blues de lo que pasa en mi escalera	1
+Joaquín Sabina	Pacto entre caballeros	2
+Joaquín Sabina	Y nos dieron las diez	1
+John Lennon	Imagine	2
+Johnny Cash	Hurt	1
+Jon Secada	Otro día más sin verte	3
+Joost	Europapa	2
+José Luis Perales	Me llamas	1
+José Luis Perales	Qué pasará mañana	1
+José Luis Perales	Un velero llamado libertad	1
+José Luis Perales	Y te vas	1
+José Luis Perales	¿Y cómo es él?	3
+José Luis Rodríguez 'El Puma'	Pavo real	2
+José Vélez	Bailemos un vals	3
+José Vélez	Vino griego	2
+Journey	Don't stop believing	3
+Juan Gabriel	Abrázame muy fuerte	2
+Juan Gabriel	Querida	3
+Juan Gabriel y Rocío Dúrcal	Déjame vivir	2
+Juan Luis Guerra	La bilirrubina	2
+Juan Luis Guerra	Ojalá que llueva café	1
+Juan Luis Guerra y 4.40	Burbujas de amor	2
+Juan Magán	Bailando por ahí	1
+Juan Magán y Belinda	Te voy a esperar	2
+Juan y Damiana	En las gasolineras hacen pan	2
+Juan y Damiana	Tú tienes que tener pan congelao	2
+Juan y Junior	Anduriña	2
+Juanes	A Dios le pido	2
+Juanes	La camisa negra	1
+Juanes	Me enamora	2
+Juanes	Mi burrito sabanero	2
+Juanes	Volverte a ver	3
+Judy Garland	Over the rainbow	2
+Julieta Venegas	Limón y sal	1
+Julieta Venegas	Me voy	1
+Julio Iglesias	Gwendolyne	2
+Julio Iglesias	La vida sigue igual	2
+Julio Iglesias	Manuela	1
+Julio Iglesias	Soy un truhán, soy un señor	1
+Julio Iglesias	Vuela alto	1
+Justin Timberlake	Can't stop the feeling!	2
+Kaiser Chiefs	Ruby	3
+Karina	El baúl de los recuerdos	3
+Karina	En un mundo nuevo	2
+Karina	Las flechas de amor	2
+KAROL G	Si antes te hubiera conocido	1
+Katrina and the Waves	Walking on sunshine	3
+Katy Perry	Firework	3
+Katy Perry	Hot n cold	3
+Katy Perry	I kissed a girl	2
+Ke$ha	Tik tok	1
+Keane	Everybody's changing	3
+Kiko Veneno	Volando voy	2
+King África	La bomba	1
+Kings of Leon	The bucket	3
+Kiss	Detroit rock city	3
+Kiss	I was made for loving you	3
+Kiss	Rock and roll all nite	3
+La aldea del arce - Rita Irasema	La aldea del arce	1
+La Bella y La Bestia	La Bella y La Bestia	1
+La Caja de Pandora	Acuérdate bien de mi cara	1
+La Casa Azul	La revolución sexual	3
+La Frontera	El límite	2
+La Guardia	Cuando brille el sol	1
+La Guardia	Mil calles llevan hacia ti	1
+La Hora Chanante	Hijo de puta hay que decirlo más	1
+La Mosca Tse-Tsé	Para no verte más	2
+La Mosca Tse-Tsé	Yo te quiero dar	1
+La Oreja de Van Gogh	20 de enero	2
+La Oreja de Van Gogh	Cuéntame al oído	2
+La Oreja de Van Gogh	Dulce locura	2
+La Oreja de Van Gogh	Inmortal	1
+La Oreja de Van Gogh	Jueves	2
+La Oreja de Van Gogh	Muñeca de trapo	2
+La Oreja de Van Gogh	Pop	1
+La Oreja de Van Gogh	Rosas	2
+La Oreja de Van Gogh	Soñaré	3
+La Patrulla Canina	La Patrulla Canina	1
+La Quinta Estación	El sol no regresa	2
+La Quinta Estación	Tu peor error	3
+La Quinta Estación	¿Dónde irán?	2
+La Rabia del Milenio	Delgadito	2
+La Sirenita	Bajo el mar	2
+La Tigresa del Oriente	Nuevo amanecer	1
+La Unión	Lobo-hombre en París	2
+Lady Gaga	Bad romance	1
+Lady Gaga	Poker face	1
+Lady Pank	Kryzysowa narzeczona	3
+Las aventuras de Fly	Deprisa, valiente (TV)	2
+Las aventuras de Fly	Mi camino, mi viaje (TV)	1
+Las Grecas	Te estoy amando locamente	2
+Las Supremas de Móstoles	Eres un enfermo	1
+Laura Pausini	Entre tú y mil mares	3
+Laura Pausini	Inolvidable	3
+Laura Pausini	Se fue	1
+Led Zeppelin	Rock and roll	3
+Lenny Kravitz	American woman	3
+Lenny Kravitz	Are you gonna go my way	3
+Leño	Este Madrid	3
+Leño	Maneras de vivir	3
+Leño	Sí señor, sí señor	2
+Lina Morgan	Gracias por venir (versión corta)	1
+Linkin Park	In the end	3
+Little Einsteins	Little Einsteins	1
+Lola Flores	Pena, penita, pena	2
+Lolita	Sarandonga	1
+Loquillo	El creyente	1
+Loquillo	Feo, fuerte y formal (En directo)	1
+Loquillo	Hermanos de sangre	1
+Loquillo	Memoria de jóvenes airados	1
+Loquillo y Johnny Hallyday	Cruzando el paraíso	1
+Loquillo y Trogloditas	Cadillac solitario	1
+Loquillo y Trogloditas	Cuando fuimos los mejores	1
+Loquillo y Trogloditas	El rompeolas	1
+Loquillo y Trogloditas	En las calles de Madrid	1
+Loquillo y Trogloditas	La mataré	1
+Loquillo y Trogloditas	Ritmo de garaje	1
+Loquillo y Trogloditas	Rock suave	1
+Loquillo y Trogloditas	Treinta y tantos	1
+Loquillo y Trogloditas con Alaska	El ritmo del garaje	1
+Loquillo y Trogloditas con Alaska	Quiero un camión	1
+Lori Meyers	Alta fidelidad	1
+Lori Meyers	El tiempo pasará	1
+Lori Meyers	Emborracharme	1
+Lori Meyers	Mi realidad	3
+Los Bravos	Black is black	3
+Los Brincos	Un sorbito de champagne	2
+Los Caballeros del Zodiaco	Los guardianes del universo	1
+Los Chichos	Ni más, ni menos	1
+Los Chunguitos	Ay, qué dolor	2
+Los Chunguitos	Dame veneno	2
+Los Chunguitos	Me quedo contigo	1
+Los del Río	Macarena	1
+Los del Río	Sevilla tiene un color especial	2
+Los Delinqüentes	A la luz del lorenzo	1
+Los Delinqüentes	La primavera trompetera	1
+Los Diablos	Un rayo de sol	2
+Los Fruittis	El mundo de los fruittis	1
+Los Lobos	La bamba	3
+Los Lunnis	Los Lunnis nos vamos a la cama	1
+Los Morancos	La bicicleta	1
+Los Morancos	Mangando	2
+Los Nikis	El imperio contraataca	1
+Los Osos Gummi	Saltando aquí y allí y en todos lados	3
+Los Panchos	Si tú me dices ven	2
+Los Payasos de la tele	Cómo me pica la nariz	1
+Los Payasos de la tele	Había una vez un circo	2
+Los Payasos de la tele	Hola don Pepito	1
+Los Payasos de la tele	La gallina Turuleca	1
+Los Payos	María Isabel	1
+Los Piratas	Promesas que no valen nada	2
+Los Rebeldes	Bajo la luz de la luna	3
+Los Rebeldes	Mediterráneo	1
+Los Rodríguez	Palabras más, palabras menos	2
+Los Rodríguez	Sin documentos	2
+Los Ronaldos	Adiós papá	1
+Los Ronaldos	Idiota	2
+Los Ronaldos	No puedo vivir sin ti	1
+Los Ronaldos	Sí, sí	1
+Los Secretos	Déjame	1
+Los Simpson	Mocasines saltarines	1
+Los Suaves	Dolores se llamaba Lola	3
+Los Trotamúsicos	Los cuatro músicos de Bremen	2
+Los Trotamúsicos	Superganadores	2
+Lucky Luke	¡Bang, bang! Lucky Luke	1
+Lucía	Él	2
+Lucía Pérez	Que me quiten lo bailao	2
+Luis Aguilé	La vida pasa felizmente	1
+Luis Aguilé	Ven a mi casa esta Navidad	1
+Luis Fonsi feat. Daddy Yankee	Despacito	3
+Luis Miguel	Blanca Navidad	3
+Luis Miguel	La chica del bikini azul	3
+Luis Miguel	Por debajo de la mesa	3
+Luis Miguel	Santa Claus llegó a la ciudad	3
+Luz Casal	No me importa nada	1
+Luz Casal	Piensa en mí	1
+Luz Casal	Rufino	2
+Lynyrd Skynyrd	Free bird	2
+Lynyrd Skynyrd	Sweet home Alabama	3
+M-Clan	Carolina	2
+Madonna	Like a prayer	2
+Madonna	Material girl	1
+Madonna	Sooner or later	1
+Malcolm - They might be giants	Boss of me	1
+Maldita Nerea con los Delinqüentes	El secreto de las tortugas	2
+Malú	Aprendiz	3
+Malú	Toda	3
+Manel Navarro	Do it for your lover	2
+Manolo Escobar	El porompompero	2
+Manolo Escobar	La minifalda	1
+Manolo Escobar	Madrecita María del Carmen	1
+Manolo Escobar	Mi carro	2
+Manolo Escobar	Y viva España	2
+Manolo Tena	Sangre española	1
+Maná	En el muelle de San Blas	3
+Maná	Se me olvidó otra vez	2
+Maná y Pablo Alborán	Rayando el sol	3
+Marcela Morelo	Corazón salvaje	2
+Marcelino pan y vino - Josep Maria Bardagi	Marcelino pan y vino	1
+Marco	No te vayas mamá	1
+Marea	Marea	3
+Mariah Carey	All I want for Christmas is you	3
+Marifé de Triana	María de la O	3
+Marisol	Corazón contento	1
+Mark Ronson feat. Bruno Mars	Uptown funk	3
+Maroon 5	She will be loved	3
+Maroon 5	This love	3
+Maroon 5 feat. Christina Aguilera	Moves like Jagger	2
+Marta Sánchez	Arena y sol	3
+Marta Sánchez	Desesperada	1
+Marta Sánchez con Nena Daconte	Soy yo	2
+Marvin Gaye & Tammi Terrell	Ain't no mountain high enough	2
+Mary Poppins	Chim chímeni (intro)	1
+Mary Poppins	Con un poco de azúcar	3
+Mary Poppins	Dale hilo a la cometa	2
+Mary Poppins	La niñera perfecta	1
+Mary Poppins	La vida que llevo	1
+Mary Poppins	Migas de pan	2
+Mary Poppins	No hay que dormir	1
+Mary Poppins	Supercalifragilisticoespialidoso	1
+Mary Poppins	Vota la mujer	1
+Massiel	La, la, la	1
+Massiel	La, la, la (directo)	1
+Mazinger Z	Mazinger Z	1
+Mecano	Cruz de navajas	1
+Mecano	Hoy no me puedo levantar	3
+Mecano	Maquillaje (En directo)	3
+Mecano	Me colé en una fiesta	3
+Mecano	Un año más	1
+Medina Azahara	Necesito respirar	3
+Melendi	Caminando por la vida	1
+Melendi	Tocado y hundido	2
+Melody	Esa diva	3
+Merche	Abre tu mente	2
+Meredith Brooks	Bitch	2
+Metallica	Enter Sandman	3
+Michael Jackson	Bad	3
+Michael Jackson	Beat it	3
+Michael Jackson	Billie Jean	3
+Michael Jackson	Black or white	3
+Michael Jackson	Smooth criminal	3
+Michael Jackson	Thriller (Videoclip)	3
+Michael Jackson & Paul McCartney	The girl is mine	3
+Micky	Enséñame a cantar	1
+Miguel Bosé	Aire soy	1
+Miguel Bosé	Amante bandido	1
+Miguel Bosé	Don Diablo	2
+Miguel Bosé	Linda	1
+Miguel Bosé	Morenamía	1
+Miguel Bosé	Sevilla	2
+Miguel Ríos	Bienvenidos	2
+Miguel Ríos	Blues del autobús	1
+Miguel Ríos	Himno a la alegría	1
+Miguel Ríos	Santa Lucía	2
+Mika	Big girl you are beautiful	2
+Mika	Kick ass	3
+Mika	Love today	3
+Mika	Rain	3
+Miki Núñez	La venda	3
+Mocedades	Amor de hombre	2
+Mocedades	Eres tú	3
+Mocedades	Tómame o déjame	2
+Mofli, el último koala	Mofli, el último koala	3
+Mojinos Escozíos	El puto rey	1
+Mojinos Escozíos	El tatuaje	3
+Mojinos Escozíos	La pastilla de jabón	1
+Monty Python	Always look on the bright side of life	1
+My Chemical Romance	Cancer	3
+My Chemical Romance	Sing	3
+My Chemical Romance	The sharpest lives	3
+Mägo de Oz	Fiesta pagana	3
+Mägo de Oz	La costa del silencio	3
+Måns Zelmerlöw	Heroes	3
+Módulos	Todo tiene su fin	3
+Mötley Crüe	Dr. Feelgood	3
+Mötley Crüe	Kickstart my heart	3
+N'Sync	Bye bye bye	2
+Nacha Pop	Chica de ayer	2
+Nacha Pop	Vístete	2
+Nancy Sinatra	Bang bang	1
+Nancy Sinatra	These boots are made for walking	1
+Nancys Rubias	El mejor regalo eres tú	1
+Nat King Cole	When I fall in love	1
+Nebulossa	Zorra	1
+Neil Diamond	Sweet Caroline	2
+Nek	Laura no está	3
+Nena	99 red balloons	2
+Nena Daconte	En qué estrella estará	2
+Nena Daconte	Tenía tanto que darte	1
+New Order	Bizarre love triangle	1
+New Order	Blue Monday	1
+New Order	True faith	1
+Nicky Jam y Enrique Iglesias	El perdón	2
+Nikki García	PatoAventuras (TV)	1
+Nino Bravo	Libre	3
+Nino Bravo	Te quiero, te quiero	3
+Nino Bravo	Un beso y una flor	2
+Nirvana	Come as you are	2
+Nirvana	Smells like teen spirit	3
+No Doubt	Don't speak	2
+No me pises que llevo chanclas	Bolillón	1
+No me pises que llevo chanclas	Manué Sanche Sanche	1
+Oasis	Don't look back in anger	3
+Oasis	Live forever	3
+Oasis	Wonderwall	2
+Objetivo Birmania	Los amigos de mis amigas son mis amigos	2
+Obús	Va a estallar el obús	3
+Ojete Calor	Mocatriz	2
+Ojete Calor	Viejoven	1
+Olé Olé	La chica ye-ye	2
+Olé Olé	No controles	2
+Orishas	¿Qué pasa?	1
+Orquesta Mondragón	Ellos las prefieren gordas	1
+Orquesta Mondragón	Lola, Lola	2
+Orquesta Mondragón	Viaje con nosotros	1
+Pablo Abraira	Gavilán o paloma	2
+Pablo Alborán	El beso	3
+Pablo Alborán	Solamente tú	2
+Pablo Alborán	Tanto	3
+Pablo Alborán	Te he echado de menos	1
+Pablo López	El patio	3
+Pablo López	Te espero aquí	3
+Pablo López y Juanes	Tu enemigo	3
+Paco Vera y Nacho Visión	El Chino	3
+Paloma San Basilio	Juntos	1
+Paloma San Basilio	La fiesta terminó	2
+Parchís	Comando G	1
+Parchís	Cumpleaños feliz	1
+Parchís	Érase una vez el hombre	1
+Pasión Vega	María se bebe las calles	2
+Passenger	Let her go	1
+Pastora Soler	Corazón congelado	2
+Pastora Soler	Dámelo ya	2
+Pastora Soler	Quédate conmigo	3
+Patricia Manterola	Que el ritmo no pare	1
+Paulina Rubio	Y yo sigo aquí	1
+Pedro Marín	Aire	1
+Peret	Canta y sé feliz	1
+Pereza	Como lo tienes tú	1
+Pereza	Lady Madrid	1
+Pereza	Pienso en aquella tarde	2
+Pereza	Princesas	1
+Pet Shop Boys	Always on my mind	2
+Pet Shop Boys	Go west	1
+Pet Shop Boys	It's a sin	2
+Pet Shop Boys	West End girls	2
+Peter Cetera	Glory of love	3
+Petula Clark	Downtown	2
+Pharrell Williams	Happy	3
+Pignoise	Te entiendo	1
+Piko Taro	Pen pineapple apple pen	1
+Pimpinela	Olvídame y pega la vuelta	3
+Pinky y Cerebro	Son Pinky y Cerebro	1
+Pistones	El pistolero	1
+Pitingo	Killing me softly	3
+Plain White T's	Hey there Delilah	2
+Plastic Bertrand	Ça plane pour moi	1
+Platero y Tú	Hay poco Rock & Roll	3
+Poison	Every rose has its thorn	1
+Poison	Fallen angel	3
+Poison	Nothin' but a good time	3
+Poison	Something to believe in	1
+Poison	Talk dirty to me	2
+Pokémon	Hazte con todos (opening 1)	2
+Pokémon	Pokémon	2
+Polanski y el Ardor	Ataque preventivo de la URSS	2
+Polo Rojas	Hechizado por ti	2
+Porretas	Pongamos que hablo de Madrid	2
+Presuntos Implicados	Cómo hemos cambiado	2
+Pretenders	Brass in pocket	2
+Prince	Kiss	3
+Prince	Purple rain	3
+Psy	Gangnam style	3
+Pulp	Common people	3
+Queen	A kind of magic	3
+Queen	Another one bites the dust	3
+Queen	Bicycle race	3
+Queen	Bohemian rhapsody	3
+Queen	Breakthru	3
+Queen	Crazy little thing called love	2
+Queen	Don't stop me now	3
+Queen	Fat bottomed girls	3
+Queen	Hammer to fall	3
+Queen	I want it all	3
+Queen	I want to break free	3
+Queen	I'm in love with my car	3
+Queen	Innuendo	3
+Queen	Killer queen	3
+Queen	One vision	3
+Queen	Seven seas of Rhye	3
+Queen	Somebody to love	3
+Queen	Tie your mother down	3
+Queen	Too much love will kill you	3
+Queen	Under pressure	3
+Queen	We are the champions	3
+Queen	We will rock you	3
+Queen	Who wants to live forever	3
+Queen	You're my best friend	3
+Queens of the Stone Age	No one knows	3
+R.E.M.	Everybody hurts	3
+R.E.M.	Imitation of life	2
+R.E.M.	It's the end of the world as we know it (And I feel fine)	1
+R.E.M.	Losing my religion	1
+R.E.M.	Man on the moon	1
+R.E.M.	Orange crush	2
+R.E.M.	Shiny happy people	2
+Radio Futura	Enamorado de la moda juvenil	2
+Radio Futura	Escuela de calor	1
+Radio Futura	Veneno en la piel	1
+Radiohead	Creep	3
+Raffaella Carrà	53 53 456	3
+Raffaella Carrà	En el amor todo es empezar	2
+Raffaella Carrà	Fiesta	2
+Raffaella Carrà	Hay que venir al sur	1
+Raffaella Carrà	Pedro	2
+Raffaella Carrà	Qué dolor	1
+Ramoncín	Hormigón, mujeres y alcohol	3
+Ramones	Blitzkrieg bop	2
+Ramones	I wanna be sedated	1
+Ramones	Pet sematary	1
+Ramones	Rockaway Beach	1
+Ramones	Spiderman	1
+Raphael	Como yo te amo	3
+Raphael	Cuando tú no estás	3
+Raphael	Escándalo	3
+Raphael	Hablemos del amor	3
+Raphael	Maldito duende	2
+Raphael	Mi gran noche	1
+Raphael	Yo soy aquél	3
+Real Madrid CF	Hala Madrid y nada más	2
+Red Hot Chili Peppers	By the way	1
+Red Hot Chili Peppers	Californication	2
+Red Hot Chili Peppers	Dani California	2
+Red Hot Chili Peppers	Give it away	3
+Red Hot Chili Peppers	Look around	3
+Red Hot Chili Peppers	On Mercury	1
+Red Hot Chili Peppers	Otherside	2
+Red Hot Chili Peppers	Scar tissue	2
+Red Hot Chili Peppers	The Zephyr song	2
+Red Hot Chili Peppers	Under the bridge	2
+Redbone	Come and get your love	2
+Remedios Amaya	Quién maneja mi barca	1
+Revólver	Si es tan solo amor	2
+Ricardo Murguía	Cambios extraños	2
+Ricchi & Poveri	Sarà perché ti amo	1
+Ricky Martin	La mordidita	2
+Ricky Martin	Livin' la vida loca	3
+Ricky Martin	She bangs	2
+Rihanna	Umbrella	1
+Robert Tepper	No easy way out	3
+Roberto Carlos	El gato que está triste y azul	2
+Rocío Dúrcal	La gata bajo la lluvia	3
+Rocío Dúrcal	Me gustas mucho	2
+Rocío Jurado	Como una ola	2
+Rocío Jurado	Ese hombre	2
+Rocío Jurado	Qué no daría yo	3
+Rocío Jurado	Señora	2
+Rosa	Europe's living a celebration	3
+Rosalía	Aute Cuture	1
+Rosalía	Bagdad (Cap.7 Liturgia)	3
+Rosalía	Despechá	3
+Rosalía	Di mi nombre (Cap.8 Éxtasis)	2
+Rosalía	Malamente (Cap.1 Augurio)	1
+Rosalía	Motomami	1
+Rosalía	Pienso en tu mirá (Cap.3 Celos)	1
+Rosalía	Saoko	1
+Rosana	A fuego lento	2
+Rosana	En Navidad	1
+Rosana	Si tú no estás aquí	2
+Rosario	Mi gato	2
+Rosario	¡Qué bonito!	1
+Rosendo	Agradecido	1
+Rosendo	Loco por incordiar	1
+Rosendo	Masculino singular	1
+Rosendo	Vaya ejemplar de primavera	2
+Roxette	It must have been love	3
+Roxette	Listen to your heart	3
+Roxette	The look	2
+Ryan Gosling & Emma Stone	City of stars	1
+Salomé	Vivo cantando	1
+Salvador Sobral	Amar pelos dois	3
+Sandro Giacobbe	El jardín prohibido	2
+Sangiovanni y Aitana	Mariposas	1
+Scissor Sisters	I don't feel like dancin'	3
+Scissor Sisters	Take your mama	2
+Scorpions	No one like you	3
+Scorpions	Rock you like a hurricane	3
+Scorpions	Still loving you	3
+Sebastián Yatra	Tacones rojos	2
+Seguridad Social	Chiquilla	1
+Seguridad Social	Quiero tener tu presencia	3
+Sergio Dalma	Bailar pegados (versión Eurovision)	3
+Sergio Dalma	Esa chica es mía	3
+Sergio Dalma	Galilea	3
+Sergio Ramos y Niña Pastori	La Roja baila	1
+Sergio y Estíbaliz	Tú volverás	3
+Shakira	Ciega, sordomuda	2
+Shakira	Loba	2
+Shakira & El Cata	Loca	2
+Shakira feat. Burna Boy	Dai Dai	3
+Shakira feat. Freshlyground	Waka waka (Esto es África)	1
+Shakira y Rauw Alejandro	Te felicito	2
+Sherlock Holmes - Grupo Nins	Sherlock Holmes	1
+Sheryl Crow	All I wanna do	1
+Shin-chan - Sonia Torrecilla	Shin-chan	2
+Siloé	Esa estrella	3
+Siloé	La oposición	3
+Siloé	Si me necesitas, llámame	3
+Siloé	Todos los besos	3
+Simon & Garfunkel	The sound of silence	2
+Simple Minds	Alive and kicking	2
+Simple Minds	Don't you forget about me	2
+Simple Plan	Shut up	3
+Simple Plan	Untitled	3
+Simple Plan	Welcome to my life	3
+Siniestro Total	Bailaré sobre tu tumba	1
+Smash Mouth	Why can't we be friends	2
+Soraya	La noche es para mí	3
+Spice Girls	Wannabe	2
+Stan Getz & Astrud Gilberto	The girl from Ipanema	1
+Status Quo	In the army now	2
+Steven Universe	Somos las gemas de cristal	1
+Stevie Wonder	Superstition	3
+Sum 41	Fat lip	3
+Sum 41	Pieces	2
+Sum 41	Still waiting	3
+Sum 41	With me	3
+Supersubmarina	De las dudas infinitas	2
+Supersubmarina	El baile de los muertos	2
+Supersubmarina	En mis venas	2
+Supersubmarina	Hermética	3
+Supersubmarina	Hogueras	1
+Supersubmarina	Tecnicolor	1
+Survivor	Eye of the tiger	3
+Tam Tam Go	Atrapados en la red	2
+Tam Tam Go	Manuel Raquel	3
+Tamara	Si nos dejan	2
+Taylor Swift	I knew you were trouble	2
+Taylor Swift	Mean	1
+Taylor Swift	We are never ever getting back together	3
+Tequila	¡Salta!	1
+Texas	I don't want a lover	1
+Texas	Summer son	1
+Thalía	Tú y yo	1
+The Beatles	A hard day's night	3
+The Beatles	All my loving	2
+The Beatles	All you need is love	3
+The Beatles	Back in the U.S.S.R.	2
+The Beatles	Can't buy me love	3
+The Beatles	Drive my car	3
+The Beatles	Eight days a week	3
+The Beatles	Get back	3
+The Beatles	Help!	3
+The Beatles	Here comes the sun	2
+The Beatles	Hey Jude	3
+The Beatles	Let it be	3
+The Beatles	She loves you	3
+The Beatles	Strawberry Fields forever	1
+The Beatles	Twist and shout	3
+The Beatles	With a little help from my friends	2
+The Beatles	Yellow submarine	1
+The Beatles	Yesterday	2
+The Clash	I fought the law	1
+The Clash	London calling	1
+The Clash	Rock the Casbah	2
+The Clash	Should I stay or should I go	1
+The Clash	Spanish bombs	1
+The Cranberries	Just my imagination	1
+The Cranberries	Linger	1
+The Cure	Friday I'm in love	2
+The Dandy Warhols	Bohemian like you	1
+The Darkness	I believe in a thing called love	3
+The Donnas	Take it off	1
+The Doors	Light my fire	2
+The Eagles	Hotel California	3
+The Fratellis	Chelsea Dagger	2
+The Jackson 5	ABC	3
+The Jackson 5	I want you back	3
+The Killers	All these things that I've done	2
+The Killers	Bones	2
+The Killers	For reasons unknown	3
+The Killers	Human	2
+The Killers	Mr. Brightside	3
+The Killers	Read my mind	3
+The Killers	Smile like you mean it	2
+The Killers	Spaceman	3
+The Killers	When you were young	3
+The Kinks	You really got me	1
+The Knack	My Sharona	3
+The National	The rains of Castamere	1
+The Offspring	Pretty fly (for a white guy)	3
+The Offspring	Self esteem	3
+The Offspring	The kids aren't alright	3
+The Police	Every breath you take	3
+The Police	Roxanne	3
+The Proclaimers	I'm gonna be (500 miles)	2
+The Refrescos	Aquí no hay playa	2
+The Rolling Stones	Jumpin' Jack Flash	2
+The Rolling Stones	Paint it, black	1
+The Rolling Stones	Satisfaction (I can't get no)	2
+The Rolling Stones	Sympathy for the devil	3
+The Runaways	Cherry bomb	3
+The Smashing Pumpkins	1979	1
+The Smashing Pumpkins	Today	3
+The Smashing Pumpkins	Tonight, tonight	2
+The Strokes	12:51	1
+The Strokes	Last nite	1
+The Strokes	Someday	2
+The Sweet	Fox on the run	3
+The Who	My generation (Live at Leeds)	3
+Tina Turner	The best	2
+Tino Casal	Eloise	3
+Tino Casal	Embrujada	3
+Tom Jones	It's not unusual	3
+Tom Petty and the Heartbreakers	The waiting (Live)	3
+Tonino Carotone	Me cago en el amor	1
+Toreros Muertos	Mi agüita amarilla	1
+Toy Story	Hay un amigo en mí	2
+Triana Pura	Probe Miguel	1
+Twisted Sister	I wanna rock	3
+Twisted Sister	We're not gonna take it	3
+U2	Beautiful day	3
+U2	I still haven't found what I'm looking for	3
+U2	I will follow	3
+U2	One	3
+U2	Pride (In the name of love)	3
+U2	Sunday bloody Sunday	3
+U2	Vertigo	3
+U2	With or without you	3
+Umberto Tozzi	Gloria	3
+Umberto Tozzi	Te amo	3
+Vaiana	Qué hay más allá	2
+Van Halen	You really got me	2
+Vicco	Nochentera	1
+Vicente Fernández	El rey	3
+Vicente Fernández	Volver volver	2
+Vickie el vikingo	Hey, hey, Vickie	2
+Villancicos	Ande, ande, ande	1
+Villancicos	Ay del chiquirritín	1
+Villancicos	Campana sobre campana	1
+Villancicos	Fum, fum, fum	1
+Villancicos	Gatatumba	1
+Villancicos	Hacia Belén	1
+Villancicos	Los peces en el río	1
+Villancicos	Rodolfo el reno	1
+Villancicos	Una pandereta suena	1
+Villancicos	Ya viene la vieja	1
+Villancicos	Ya vienen los Reyes Magos	1
+Violeta Parra	Gracias a la vida	1
+Violetta	Hoy somos más	2
+Víctor Manuel	Solo pienso en ti	2
+Wham	Wake me up before you go-go	3
+Whitesnake	Here I go again	3
+Whitesnake	Is this love	3
+Whitesnake	Still of the night	3
+Willy Fog - Mocedades	La vuelta al mundo de Willy Fog	3
+Willy Fog - Mocedades	Sílbame	3
+Zapato Veloz	Tractor amarillo	1
+Zombies	Groenlandia	1
+Zucchero	Baila morena	3
+ZZ Top	Gimme all your lovin	3
+Zzoilo y Aitana	Mon amour	1
+Álex Ubago y Amaia Montero	Sin miedo a nada	1
+Édith Piaf	La vie en rose	2
