@@ -52,6 +52,7 @@ uses
   UScreenName,
   UScreenOptions,
   UScreenOptionsGame,
+  UScreenOptionsCalibrate,
   UScreenOptionsGraphics,
   UScreenOptionsSound,
   UScreenOptionsInput,
@@ -151,6 +152,7 @@ var
   ScreenHighScores:   TScreenHighScores;
   ScreenOptions:          TScreenOptions;
   ScreenOptionsGame:      TScreenOptionsGame;
+  ScreenOptionsCalibrate: TScreenOptionsCalibrate;
   ScreenOptionsGraphics:  TScreenOptionsGraphics;
   ScreenOptionsSound:     TScreenOptionsSound;
   ScreenOptionsInput:     TScreenOptionsInput;
@@ -1034,6 +1036,8 @@ begin
   SetLoadingTitle('Loading ScreenOptions & ScreenOptionsGame');
   ScreenOptions :=          TScreenOptions.Create;
   ScreenOptionsGame :=      TScreenOptionsGame.Create;
+  SetLoadingTitle('Loading ScreenOptionsCalibrate');
+  ScreenOptionsCalibrate := TScreenOptionsCalibrate.Create;
   SetLoadingTitle('Loading ScreenOptionsGraphics & ScreenOptionsSound & ScreenOptionsInput');
   ScreenOptionsGraphics  :=  TScreenOptionsGraphics.Create;
   ScreenOptionsSound    :=     TScreenOptionsSound.Create;
@@ -1109,6 +1113,7 @@ begin
   FreeAndNil(ScreenScore);
   FreeAndNil(ScreenOptions);
   FreeAndNil(ScreenOptionsGame);
+  FreeAndNil(ScreenOptionsCalibrate);
   FreeAndNil(ScreenOptionsGraphics);
   FreeAndNil(ScreenOptionsSound);
   FreeAndNil(ScreenOptionsInput);

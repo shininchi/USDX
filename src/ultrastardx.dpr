@@ -317,6 +317,7 @@ uses
   UScreenJukebox          in 'screens\UScreenJukebox.pas',
   UScreenOptions          in 'screens\UScreenOptions.pas',
   UScreenOptionsGame      in 'screens\UScreenOptionsGame.pas',
+  UScreenOptionsCalibrate in 'screens\UScreenOptionsCalibrate.pas',
   UScreenOptionsGraphics  in 'screens\UScreenOptionsGraphics.pas',
   UScreenOptionsSound     in 'screens\UScreenOptionsSound.pas',
   UScreenOptionsInput     in 'screens\UScreenOptionsInput.pas',

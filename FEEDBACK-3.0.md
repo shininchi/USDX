@@ -46,11 +46,12 @@ Decidido:
 ## 6. Audio del cancionero en iPhone
 - [ ] «Escuchar» suena en iPhone.
 
-Causa probable, sin comprobar: el audio arranca silenciado y se activa después, ya fuera del toque, y Safari puede bloquearlo. El modo No molestar no influiría. Falta probar con un iPhone. Hay una página de prueba para enviar a quien tenga uno: `generator-lab/prueba-audio-iphone/`.
+Comprobado el 2026-12-30 con un iPhone 17 (iOS 27.3.1, Safari): si el sonido se activa después del toque, el audio se para o empieza desde el principio. Con sonido desde el toque funciona. Corregido así en `app.js` para iPhone y iPad; instalado el 2026-12-30; falta probar el cancionero en un iPhone.
 
 ## 7. Micros inalámbricos de SingStar
-- [ ] Medir retraso, volumen y cortes frente a los de cable.
-- [ ] Corregir según lo que salga.
+- [x] Medir retraso, volumen y cortes frente a los de cable.
+- [x] Ajustar el volumen según lo medido.
+- [ ] Comprobarlo en la próxima fiesta.
 
 Datos de la noche (22 canciones completas, 5 micros; 1 y 2 inalámbricos, 3 Logitech, 4 y 5 SingStar con cable):
 
@@ -70,6 +71,14 @@ Hipótesis:
 - Retraso de radio: `MicDelay` (140 ms) es común a todos los micros. Simulado con la voz original de 34 canciones en Medio, un retraso extra cuesta de media 149 puntos con 40 ms, 604 con 80, 882 con 100 y 1594 con 150.
 - Volumen: el umbral (10 %) y la amplificación también son comunes; una señal más floja pierde los pasajes suaves.
 - Cortes de radio o pilas: en las dos primeras canciones los inalámbricos sacaron 7600-8100 puntos y luego bajaron. No encaja con un retraso grande y constante.
+
+Medido el 30-12, con los micros juntos:
+- Retraso: los inalámbricos llegan 27-28 ms después que los de cable, siempre igual. No hay cortes.
+- Volumen: el inalámbrico puede llegar unos 9 dB más flojo. Decidido: +12 dB para él en «Configuración de Audio MIDI» del Mac (va con el puerto USB) y «Potenciar micrófono» a +6 dB en el juego; umbral al 10 %.
+- [x] Abrir siempre los micros con la latencia baja: tras entrar en Opciones, el juego podía recibir la voz a trozos de 85 ms.
+- [x] Pantalla para medir los retrasos (Opciones » Juego » «Medir los retrasos con golpes en el micro»). Para el sonido, lo más exacto es dejar el micro junto a un altavoz con el volumen alto, sin tocarlo: 118-124 ms los de cable y 152 los inalámbricos en el portátil. A mano la gente se adelanta unos 40 ms.
+- Retraso del micrófono recomendado en el portátil: 180 ms, entre los dos tipos de micro.
+- [ ] Repetir la medida en la fiesta, con la TV y el equipo de sonido conectados.
 
 ## 8. Dificultad de las canciones
 - [x] 1, 2 o 3 estrellas por canción, calculadas a partir de las notas.

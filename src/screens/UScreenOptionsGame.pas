@@ -56,6 +56,7 @@ type
       MicDelayOptInt:integer;
       AVDelaySelectNum:  integer;
       MicDelaySelectNum: integer;
+      Calibrating:       boolean;  // back from there, this screen goes on
       MicTapsOption:     integer;
       MicTapWho:         array[TMicTapAction] of integer;
       MicTapWhoSelects:  array[TMicTapAction] of integer;
@@ -110,6 +111,7 @@ type
     iDebugSlide,
     iAVDelaySlide,
     iMicDelaySlide,
+    iCalibrateButton,
     iMicTapsSlide,
     iMicTapNavigateSlide,
     iMicTapNextRequestSlide,
@@ -144,7 +146,13 @@ begin
       SDLK_RETURN:
         begin
           if SelInteraction = ord(iBackButton) then
-            Leave;
+            Leave
+          else if SelInteraction = ord(iCalibrateButton) then
+          begin
+            Calibrating := true;
+            AudioPlayback.PlaySound(SoundLib.Start);
+            FadeTo(@ScreenOptionsCalibrate);
+          end;
         end;
       SDLK_DOWN:
         InteractNext;
@@ -267,6 +275,18 @@ procedure TScreenOptionsGame.OnShow;
 begin
   inherited;
 
+  if Calibrating then
+  begin
+    // the delays may be new
+    Calibrating := false;
+    CalculateSelectSlide(true, @GetAVDelayOptText, Ini.AVDelay, AVDelayOptInt, IAVDelay);
+    CalculateSelectSlide(true, @GetMicDelayOptText, Ini.MicDelay, MicDelayOptInt, IMicDelay);
+    UpdateSelectSlideOptions(AVDelaySelectNum, IAVDelay, AVDelayOptInt);
+    UpdateSelectSlideOptions(MicDelaySelectNum, IMicDelay, MicDelayOptInt);
+    UpdateScrollPosition;  // to the button that was pressed
+    Exit;
+  end;
+
   // save current settings in order to determine if a refresh is required
   old_Language := Ini.Language;
   old_SongMenu := Ini.SongMenu;
@@ -346,6 +366,7 @@ begin
   AddSelectSlide('SING_OPTIONS_GAME_TESTMODE', Ini.TestMode, IDebugTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_DEBUG', Ini.Debug, IDebugTranslated);
   UpdateCalculatedSelectSlides(true);
+  AddButton('SING_OPTIONS_GAME_CALIBRATE');
   // taps on the microphones as commands (UMicTaps)
   IMicTaps[0] := Language.Translate('OPTION_VALUE_OFF');
   IMicTaps[1] := Language.Translate('OPTION_VALUE_ON');

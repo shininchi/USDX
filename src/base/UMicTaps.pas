@@ -61,6 +61,13 @@ type
     DecayMs: integer; // how fast it faded (mtTap)
   end;
 
+  // when a tap was given, to measure the delay of the microphones
+  TMicTapTime = record
+    Player: integer;
+    Ticks:  double;   // SDL ticks
+    Peak:   single;
+  end;
+
   TMicTapAction = (
     maNavigate,     // on to the next screen, sing the selected song
     maNextRequest,  // in the song selection
@@ -84,6 +91,10 @@ function MicTapsPop(out Event: TMicTapEvent): boolean;
 // SDL ticks of the player's last tap, 0 = none yet
 function MicTapLastTicks(Player: integer): cardinal;
 procedure MicTapsReset;
+// While on, the taps are no commands: only their times are kept, also of
+// softer ones, and even with the taps switched off.
+procedure MicTapsTiming(Active: boolean);
+function MicTapsPopTime(out Tap: TMicTapTime): boolean;
 
 implementation
 
@@ -104,6 +115,8 @@ const
   MIN_GAP_MS     = 90;    // taps of a series are at least this far apart ...
   MAX_GAP_MS     = 650;   // ... and at most this far
   QUEUE_SIZE     = 64;
+  TIMING_LEVEL   = 0.06;  // how loud a tap must be to take its time
+  LOUDER_RATIO   = 3.0;   // this much louder than a tap just before: another one
 
   ACTION_KEYS: array[TMicTapAction] of string = ('Navigate', 'NextRequest', 'Pause', 'Leave');
   WHO_NAMES:   array[TMicTapWho] of string = ('Nobody', 'Admin', 'Everyone');
@@ -123,12 +136,16 @@ type
     LastTap:    int64;   // Clock of the last tap, -1 = none
     Count:      integer; // taps of the current series
     LastTicks:  cardinal;
+    Onset:      double;  // SDL ticks when the tap began (timing)
   end;
 
 var
   Players: array[0..MAX_PLAYERS-1] of TPlayerTaps;
   Queue:   array[0..QUEUE_SIZE-1] of TMicTapEvent;
   QueueHead, QueueTail: integer;
+  Timing:  boolean = false;
+  Times:   array[0..QUEUE_SIZE-1] of TMicTapTime;
+  TimesHead, TimesTail: integer;
   Lock:    TCriticalSection;
 
 procedure Push(const Event: TMicTapEvent);
@@ -153,6 +170,34 @@ begin
     begin
       Event := Queue[QueueHead];
       QueueHead := (QueueHead + 1) mod QUEUE_SIZE;
+    end;
+  finally
+    Lock.Leave;
+  end;
+end;
+
+procedure MicTapsTiming(Active: boolean);
+begin
+  MicTapsReset;
+  Lock.Enter;
+  try
+    TimesHead := 0;
+    TimesTail := 0;
+    Timing := Active;
+  finally
+    Lock.Leave;
+  end;
+end;
+
+function MicTapsPopTime(out Tap: TMicTapTime): boolean;
+begin
+  Lock.Enter;
+  try
+    Result := TimesHead <> TimesTail;
+    if Result then
+    begin
+      Tap := Times[TimesHead];
+      TimesHead := (TimesHead + 1) mod QUEUE_SIZE;
     end;
   finally
     Lock.Leave;
@@ -311,11 +356,81 @@ begin
   P.BlockFill := 0;
 end;
 
+// like EndBlock, to take the time of the taps. Now: SDL ticks of the end of the
+// block
+procedure EndTimingBlock(Player: integer; var P: TPlayerTaps; SampleRate: integer; Now: double);
+var
+  Level: single;
+  Tap: TMicTapTime;
+  Next: integer;
+
+  procedure Start;
+  begin
+    P.State := tsCandidate;
+    P.StateStart := P.Clock;
+    P.Peak := Level;
+    P.Onset := Now - BLOCK_MS / 2;
+  end;
+
+begin
+  Level := P.BlockPeak / 32768;
+
+  case P.State of
+    tsIdle:
+      if (Level >= TIMING_LEVEL) and (Level >= ATTACK_RATIO * P.PrevLevel) and
+         (Level >= ATTACK_RATIO * P.Background) then
+        Start;
+    tsCandidate:
+      if Level >= LOUDER_RATIO * P.Peak then
+        Start  // what came before was the click of the loudspeakers
+      else if Level < DECAY_RATIO * P.Peak then
+      begin
+        Tap.Player := Player;
+        Tap.Ticks := P.Onset;
+        Tap.Peak := P.Peak;
+        Lock.Enter;
+        try
+          Next := (TimesTail + 1) mod QUEUE_SIZE;
+          if Next <> TimesHead then
+          begin
+            Times[TimesTail] := Tap;
+            TimesTail := Next;
+          end;
+        finally
+          Lock.Leave;
+        end;
+        P.LastTicks := SDL_GetTicks;
+        P.State := tsRefractory;
+        P.StateStart := P.Clock;
+      end
+      else if Level > P.Peak then
+        P.Peak := Level
+      else if Ms(P, P.StateStart, SampleRate) > MAX_DECAY_MS then
+      begin
+        P.State := tsRefractory;
+        P.StateStart := P.Clock;
+      end;
+    tsRefractory:
+      if (Level >= TIMING_LEVEL) and (Level >= LOUDER_RATIO * P.Peak) then
+        Start
+      else if Ms(P, P.StateStart, SampleRate) >= REFRACTORY_MS then
+        P.State := tsIdle;
+  end;
+
+  if P.State <> tsCandidate then
+    P.Background := 0.97 * P.Background + 0.03 * Level;
+  P.PrevLevel := Level;
+  P.BlockPeak := 0;
+  P.BlockFill := 0;
+end;
+
 procedure MicTapsProcess(Player: integer; Samples: PSmallInt; Count, SampleRate: integer);
 var
   I, V, BlockSize: integer;
+  Arrived: double;
 begin
-  if (not MicTapsEnabled) or (Player < 0) or (Player >= MAX_PLAYERS) or (SampleRate <= 0) then
+  Arrived := SDL_GetTicks;
+  if (not (MicTapsEnabled or Timing)) or (Player < 0) or (Player >= MAX_PLAYERS) or (SampleRate <= 0) then
     Exit;
   BlockSize := SampleRate * BLOCK_MS div 1000;
   for I := 0 to Count - 1 do
@@ -326,7 +441,13 @@ begin
     Inc(Players[Player].BlockFill);
     Inc(Players[Player].Clock);
     if Players[Player].BlockFill >= BlockSize then
-      EndBlock(Player, Players[Player], SampleRate);
+    begin
+      if Timing then
+        // the last sample is the newest, the others came before it
+        EndTimingBlock(Player, Players[Player], SampleRate, Arrived - (Count - 1 - I) * 1000 / SampleRate)
+      else
+        EndBlock(Player, Players[Player], SampleRate);
+    end;
   end;
 end;
 
