@@ -276,6 +276,7 @@ begin
     Log.LogStatus('Load Ini', 'Initialization');
     Ini := TIni.Create;
     Ini.Load;
+    MicTapsLoadConfig; // before the options screen is made, which shows them
 
     // Help
     Log.LogStatus('Load Help', 'Initialization');
@@ -337,7 +338,6 @@ begin
       *}
     SoundLib.StartBgMusic;
 
-    MicTapsLoadConfig;
     VoiceStart;
 
     // song requests from guests' phones
