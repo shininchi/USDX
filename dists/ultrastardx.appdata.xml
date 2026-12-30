@@ -38,6 +38,7 @@
     <control>gamepad</control>
   </supports>
   <releases>
+    <release version="3.0.0" date="2026-12-30" />
     <release version="2.0.0" date="2026-11-2" />
     <release version="2026.10.0" date="2026-10-17" />
     <release version="2026.9.0" date="2026-9-13" />
