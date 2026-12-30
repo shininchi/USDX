@@ -117,8 +117,28 @@ jobs:
             echo "arch=ARM" >> $GITHUB_ENV
           fi
       - name: Install Homebrew Dependencies
+        if: matrix.os != 'macos-15-intel'
         run: |
           brew install fpc sdl2-compat sdl2_image automake portaudio lua ffmpeg opencv
+      # Homebrew no longer builds packages for Intel, and compiling them all here
+      # takes hours. Use its last version that had every one of them (2026-08-25),
+      # without the newer ones of the runner, which would not match.
+      - name: Install Homebrew Dependencies (Intel)
+        if: matrix.os == 'macos-15-intel'
+        timeout-minutes: 30
+        env:
+          HOMEBREW_CORE_COMMIT: 25eebbf835c90a0a0635402969d80ed42c277756
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew uninstall --formula --force --ignore-dependencies $(brew list --formula)
+          hash -r
+          CORE="$(brew --repository)/Library/Taps/homebrew/homebrew-core"
+          rm -rf "$CORE"
+          git init -q "$CORE"
+          git -C "$CORE" remote add origin https://github.com/Homebrew/homebrew-core
+          git -C "$CORE" fetch -q --depth 1 origin "$HOMEBREW_CORE_COMMIT"
+          git -C "$CORE" checkout -q FETCH_HEAD
+          brew install --force-bottle cmake pkgconf fpc sdl2-compat sdl2_image automake portaudio lua ffmpeg opencv
       - name: Cache ProjectM
         id: cache-projectm
         uses: actions/cache@v6
