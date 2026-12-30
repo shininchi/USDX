@@ -359,6 +359,11 @@ function updateFiltersBadge() {
 // ---------- audio preview ----------
 
 const PREVIEW_SECONDS = 30;
+// iPhone and iPad (which calls itself a Mac) only keep the sound that is on
+// from the tap: switched on later, the audio stops or starts all over again.
+// There it plays with sound at once and jumps to the preview a moment later.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const preview = { audio: null, timer: null, fade: null, button: null, video: null };
 
 function stopPreview() {
@@ -404,13 +409,13 @@ function previewStart(song, duration) {
   return start + offset;
 }
 
-// With autoplay the audio element is created and started (muted) in the tap
-// that opens the song, because browsers only allow sound that starts in a
-// tap; the details arrive later and take it over.
+// With autoplay the audio element is created and started (muted, except on
+// iOS) in the tap that opens the song, because browsers only allow sound that
+// starts in a tap; the details arrive later and take it over.
 function primeAudio(id) {
   stopPreview();
   const audio = new Audio(`/api/audio/${id}`);
-  audio.muted = true;
+  audio.muted = !IOS;
   audio.play().catch(() => {});
   return audio;
 }
@@ -428,8 +433,7 @@ function togglePreview(song, button, primed) {
   // play() has to be called right in the click handler, otherwise browsers
   // like Firefox block the sound. It starts silent and jumps to the preview
   // position as soon as the length of the song is known.
-  // muted instead of volume 0: iOS ignores the volume property
-  audio.muted = true;
+  audio.muted = !IOS;
   const play = () => audio.play().catch(error => {
     if (preview.audio !== audio) return;
     console.warn('Audio preview:', error.name, error.message);
@@ -461,9 +465,11 @@ function togglePreview(song, button, primed) {
   play();
   // fade out at the end of the preview
   preview.timer = setTimeout(() => {
+    let volume = 1; // counted here: iOS ignores the volume property
     preview.fade = setInterval(() => {
-      audio.volume = Math.max(0, audio.volume - 0.1);
-      if (audio.volume <= 0) stopPreview();
+      volume = Math.max(0, volume - 0.1);
+      audio.volume = volume;
+      if (volume < 0.05) stopPreview();
     }, 200);
   }, (PREVIEW_SECONDS - 2) * 1000);
 }
@@ -686,9 +692,10 @@ async function spinLucky() {
 
   const chosen = items[Math.floor(Math.random() * items.length)];
   // autoplay: browsers only play sound started by a tap, so the audio
-  // starts muted now and becomes the preview when the reel stops
+  // starts muted now and becomes the preview when the reel stops (not on iOS,
+  // where it would be heard while the reel spins)
   if (lucky.primed) lucky.primed.pause();
-  lucky.primed = state.autoplay && chosen.audio ? primeAudio(chosen.id) : null;
+  lucky.primed = state.autoplay && chosen.audio && !IOS ? primeAudio(chosen.id) : null;
   const withCovers = items.filter(s => s.cover);
   const passing = randomItems(withCovers.length >= 8 ? withCovers : items, REEL_COVERS, chosen);
   const detailPromise = api(`/api/songs/${chosen.id}`).catch(error => error);
