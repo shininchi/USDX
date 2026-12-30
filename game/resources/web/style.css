@@ -898,6 +898,19 @@ body.lucky-open .qblock.floating { display: none; }
   font-size: 11px;
   letter-spacing: 1px;
 }
+.length-mark {
+  position: absolute;
+  z-index: 2; /* over the cover */
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .65);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.results.text .length-text { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .tag.stars { color: #ffcc38; letter-spacing: 1px; }
 .stars-row { display: flex; align-items: center; gap: 4px; }
 .stars-row .star { padding: 0 2px; border: 0; background: none; color: var(--muted); font-size: 24px; line-height: 1; opacity: .45; }

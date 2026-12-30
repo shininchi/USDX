@@ -106,6 +106,10 @@ type
       function GetCodecContext(stream: PAVStream; codec: PAVCodec): PAVCodecContext;
   end;
 
+// Length of an audio or video file in seconds, 0 = could not be read. Can be
+// called from any thread.
+function MediaFileSeconds(const FileName: IPath): double;
+
 implementation
 
 uses
@@ -438,6 +442,71 @@ begin
     ;
   end;
   Result := 0;
+end;
+
+// Seconds of audio that are really in an open file, by reading it to the end
+// without decoding it.
+function CountAudioSeconds(FormatCtx: PAVFormatContext): double;
+var
+  StreamIndex:     integer;
+  Stream:          PAVStream;
+  Packet:          PAVPacket;
+  First, Last:     cint64;
+begin
+  Result := 0;
+  StreamIndex := TMediaCore_FFmpeg.GetInstance().FindAudioStreamIndex(FormatCtx);
+  if StreamIndex < 0 then
+    Exit;
+  Stream := PPAVStream(PtrUInt(FormatCtx^.streams) + StreamIndex * Sizeof(pointer))^;
+  First := AV_NOPTS_VALUE;
+  Last := AV_NOPTS_VALUE;
+  Packet := av_packet_alloc();
+  while av_read_frame(FormatCtx, Packet) >= 0 do
+  begin
+    if (Packet^.stream_index = StreamIndex) and (Packet^.pts <> AV_NOPTS_VALUE) then
+    begin
+      if First = AV_NOPTS_VALUE then
+        First := Packet^.pts;
+      Last := Packet^.pts;
+    end;
+    av_packet_unref(Packet);
+  end;
+  av_packet_free(@Packet);
+  if First <> AV_NOPTS_VALUE then
+    Result := (Last - First) * Stream^.time_base.num / Stream^.time_base.den;
+end;
+
+function MediaFileSeconds(const FileName: IPath): double;
+var
+  Stream:    TStream;
+  Buffer:    Pointer;
+  IOContext: PAVIOContext;
+  FormatCtx: PAVFormatContext;
+begin
+  Result := 0;
+  try
+    Stream := TBinaryFileStream.Create(FileName, fmOpenRead or fmShareDenyWrite);
+  except
+    Exit;
+  end;
+  Buffer := av_malloc(BLOCKSIZE);
+  IOContext := avio_alloc_context(Buffer, BLOCKSIZE, 0, Stream, FFmpegStreamRead, FFmpegStreamWrite, FFmpegStreamSeek);
+  FormatCtx := avformat_alloc_context();
+  FormatCtx^.pb := IOContext;
+  // on failure this frees the context, but not our IOContext
+  if avformat_open_input(@FormatCtx, PAnsiChar('ufile:' + FileName.ToUTF8), nil, nil) = 0 then
+  begin
+    if (avformat_find_stream_info(FormatCtx, nil) >= 0) and (FormatCtx^.duration > 0) then
+      Result := FormatCtx^.duration / AV_TIME_BASE;
+    // the header of some MP3 files (a few are inside a WAV) gives a wrong length
+    if (Result > 0) and ((AnsiString(PAnsiChar(FormatCtx^.iformat^.name)) = 'mp3') or
+       (AnsiString(PAnsiChar(FormatCtx^.iformat^.name)) = 'wav')) then
+      Result := CountAudioSeconds(FormatCtx);
+    avformat_close_input(@FormatCtx);
+  end;
+  av_free(IOContext^.buffer);
+  av_free(IOContext);
+  Stream.Free;
 end;
 
 function TMediaCore_FFmpeg.AVFormatOpenInput(ps: PPAVFormatContext; filename: {const} PAnsiChar): Integer;

@@ -88,6 +88,7 @@ type
     PreviewStart: real;    // seconds, -1 = not set in the song file
     StartSec:  real;       // #START in seconds
     FinishSec: real;       // #END in seconds, 0 = end of the audio
+    Seconds:   real;       // sung length, from #START to #END; 0 = unknown
     Medley:    integer;    // 0 = none, 1 = calculated, 2 = from #MEDLEY tags
     Rap:       boolean;
     Stars:     integer;    // difficulty from 1 to 3, 0 = unknown
@@ -228,6 +229,11 @@ type
       fClipEvent:     TEvent;
       fClipWorker:    TThread;
 
+      // the lengths of the songs are read by a worker thread
+      fLengthNext:    integer;     // index into fSongs of the next one to read
+      fLengthEvent:   TEvent;
+      fLengthWorker:  TThread;
+
       // song being sung right now
       fNowKey, fNowArtist, fNowTitle, fNowPlayers: UTF8String;
       fNowStartedAt: double; // unix time in seconds, 0 = nothing is sung
@@ -245,6 +251,8 @@ type
 
       function NextClipJob(out Target, Video: UTF8String; out Start: double): boolean;
       procedure ClipDone(const Target: UTF8String; Success: boolean);
+      function NextLengthJob(out Key, Audio: UTF8String): boolean;
+      procedure LengthDone(const Key, Audio: UTF8String; AudioSeconds: double);
       procedure UpdateIcons;
       procedure LoadConfig;
       procedure WriteConfig;
@@ -400,6 +408,9 @@ uses
   FPWriteJPEG,
   jsonparser,
   SQLiteTable3,
+  {$IFDEF UseFFmpeg}
+  UMediaCore_FFmpeg,
+  {$ENDIF}
   UDifficulty,
   UCommandLine,
   UIni,
@@ -544,6 +555,24 @@ type
       constructor Create(Owner: TSongRequests);
   end;
 
+  {* Reads how long the audio of each song is. The lengths are kept in a file,
+   * so that only new or changed audio files have to be opened. *}
+  TSRLengthWorker = class(TThread)
+    private
+      fOwner:     TSongRequests;
+      fCacheFile: IPath;
+      fCache:     TStringList; // "size|age|file", Objects = tenths of a second
+      fChanged:   boolean;
+      procedure LoadCache;
+      procedure SaveCache;
+      function AudioSeconds(const Audio: UTF8String): double;
+    protected
+      procedure Execute; override;
+    public
+      constructor Create(Owner: TSongRequests);
+      destructor Destroy; override;
+  end;
+
 function FindFFmpeg(const Configured: UTF8String): UTF8String;
 const
   // apps started from the Finder do not get the shell's PATH
@@ -671,6 +700,155 @@ begin
     if (not Success) and (Start > 0) and (not Terminated) then
       Success := MakeClip(Video, Target, 0);
     fOwner.ClipDone(Target, Success);
+  end;
+end;
+
+{ TSRLengthWorker }
+
+constructor TSRLengthWorker.Create(Owner: TSongRequests);
+begin
+  fOwner := Owner;
+  fCacheFile := Platform.GetGameUserPath.Append('cache').Append('song-lengths.txt');
+  fCache := TStringList.Create;
+  fCache.CaseSensitive := true;
+  fCache.Duplicates := dupIgnore;
+  fCache.Sorted := true;
+  inherited Create(false);
+end;
+
+destructor TSRLengthWorker.Destroy;
+begin
+  inherited;
+  fCache.Free;
+end;
+
+procedure TSRLengthWorker.LoadCache;
+var
+  Lines:       TStringList;
+  I, Tab, Len: integer;
+begin
+  if not fCacheFile.IsFile then
+    Exit;
+  Lines := TStringList.Create;
+  try
+    try
+      Lines.LoadFromFile(fCacheFile.ToNative);
+    except
+      on E: Exception do
+        Log.LogWarn('Could not read the song lengths: ' + E.Message, 'TSRLengthWorker');
+    end;
+    for I := 0 to Lines.Count - 1 do
+    begin
+      Tab := Pos(#9, Lines[I]);
+      Len := StrToIntDef(Copy(Lines[I], 1, Tab - 1), 0);
+      if Len > 0 then
+        fCache.AddObject(Copy(Lines[I], Tab + 1, MaxInt), TObject(PtrInt(Len)));
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TSRLengthWorker.SaveCache;
+var
+  Lines: TStringList;
+  I:     integer;
+begin
+  if not fChanged then
+    Exit;
+  fChanged := false;
+  Lines := TStringList.Create;
+  try
+    for I := 0 to fCache.Count - 1 do
+      Lines.Add(IntToStr(PtrInt(fCache.Objects[I])) + #9 + fCache[I]);
+    try
+      fCacheFile.GetPath.CreateDirectory(true);
+      Lines.SaveToFile(fCacheFile.ToNative);
+    except
+      on E: Exception do
+        Log.LogWarn('Could not save the song lengths: ' + E.Message, 'TSRLengthWorker');
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+function TSRLengthWorker.AudioSeconds(const Audio: UTF8String): double;
+var
+  Id: UTF8String;
+  I:  integer;
+begin
+  Id := Format('%d|%d|%s', [FileSizeOf(Audio), int64(FileAge(Audio)), Audio]);
+  if fCache.Find(Id, I) then
+    Exit(PtrInt(fCache.Objects[I]) / 10);
+  Result := 0;
+  {$IFDEF UseFFmpeg}
+  try
+    Result := MediaFileSeconds(Path(Audio));
+  except
+    on E: Exception do
+      Log.LogWarn(Format('Could not read the length of "%s": %s', [Audio, E.Message]), 'TSRLengthWorker');
+  end;
+  {$ENDIF}
+  if Result >= 0.1 then
+  begin
+    fCache.AddObject(Id, TObject(PtrInt(Round(Result * 10))));
+    fChanged := true;
+  end;
+end;
+
+procedure TSRLengthWorker.Execute;
+var
+  Key, Audio: UTF8String;
+begin
+  // each thread starts with them on, and ffmpeg needs them off
+  DisableFloatingPointExceptions;
+  LoadCache;
+  while not Terminated do
+    if fOwner.NextLengthJob(Key, Audio) then
+      fOwner.LengthDone(Key, Audio, AudioSeconds(Audio))
+    else
+    begin
+      SaveCache;
+      fOwner.fLengthEvent.WaitFor(INFINITE);
+    end;
+  SaveCache;
+end;
+
+function TSongRequests.NextLengthJob(out Key, Audio: UTF8String): boolean;
+begin
+  Result := false;
+  fLock.Enter;
+  try
+    while (not Result) and (fLengthNext <= High(fSongs)) do
+    begin
+      Key := fSongs[fLengthNext].Key;
+      Audio := fSongs[fLengthNext].AudioFile;
+      Result := Audio <> '';
+      Inc(fLengthNext);
+    end;
+  finally
+    fLock.Leave;
+  end;
+end;
+
+procedure TSongRequests.LengthDone(const Key, Audio: UTF8String; AudioSeconds: double);
+var
+  I:      integer;
+  EndSec: double;
+begin
+  fLock.Enter;
+  try
+    // the song just taken, unless the catalog was read again meanwhile
+    I := fLengthNext - 1;
+    if (I < 0) or (I > High(fSongs)) or (fSongs[I].Key <> Key) or (fSongs[I].AudioFile <> Audio) then
+      Exit;
+    EndSec := AudioSeconds;
+    if (fSongs[I].FinishSec > 0) and ((EndSec <= 0) or (fSongs[I].FinishSec < EndSec)) then
+      EndSec := fSongs[I].FinishSec;
+    fSongs[I].Seconds := Max(0, EndSec - fSongs[I].StartSec);
+  finally
+    fLock.Leave;
   end;
 end;
 
@@ -1160,6 +1338,7 @@ begin
   fClipJobs := TStringList.Create;
   fClipFailed := TStringList.Create;
   fClipEvent := TEvent.Create(nil, false, false, '');
+  fLengthEvent := TEvent.Create(nil, false, false, '');
 
   fSettings.Paused := false;
   fSettings.MaxPendingPerUser := 3;
@@ -1172,6 +1351,7 @@ begin
 
   if fConfig.Enabled then
   begin
+    fLengthWorker := TSRLengthWorker.Create(Self);
     fFFmpeg := FindFFmpeg(fConfig.FFmpeg);
     if fFFmpeg <> '' then
     begin
@@ -1192,6 +1372,14 @@ begin
     fClipWorker.WaitFor;
     fClipWorker.Free;
   end;
+  if fLengthWorker <> nil then
+  begin
+    fLengthWorker.Terminate;
+    fLengthEvent.SetEvent;
+    fLengthWorker.WaitFor;
+    fLengthWorker.Free;
+  end;
+  fLengthEvent.Free;
   fClipEvent.Free;
   fClipJobs.Free;
   fClipFailed.Free;
@@ -1806,6 +1994,7 @@ begin
       fSongs[I].PreviewStart := -1;
     fSongs[I].StartSec := Song.Start;
     fSongs[I].FinishSec := Song.Finish / 1000;
+    fSongs[I].Seconds := 0;
     case Song.Medley.Source of
       msTag:        fSongs[I].Medley := 2;
       msCalculated: fSongs[I].Medley := 1;
@@ -1825,6 +2014,8 @@ begin
   end;
   fCatalogCount := N;
   fStatsLoadedAt := 0;
+  fLengthNext := 0;
+  fLengthEvent.SetEvent;
   Log.LogStatus(Format('Song request catalog: %d songs', [N]), 'TSongRequests');
 end;
 
@@ -2256,6 +2447,7 @@ begin
     Result.Add('previewStart', PreviewStart);
     Result.Add('start', StartSec);
     Result.Add('finish', FinishSec);
+    Result.Add('seconds', Round(Seconds));
   end;
   Result.Add('played', fStats[Index].TimesPlayed);
   Result.Add('best', fStats[Index].BestScore);
@@ -2559,7 +2751,17 @@ begin
   else if Sort = 'score' then
     Result := CompareValue(fStats[B].BestScore, fStats[A].BestScore)
   else if Sort = 'year' then
-    Result := CompareValue(fSongs[B].Year, fSongs[A].Year);
+    Result := CompareValue(fSongs[B].Year, fSongs[A].Year)
+  else if (Sort = 'shortest') or (Sort = 'longest') then
+  begin
+    // songs of unknown length go last in both, and those that show the same
+    // length go by artist
+    Result := CompareValue(Ord(fSongs[A].Seconds <= 0), Ord(fSongs[B].Seconds <= 0));
+    if Result = 0 then
+      Result := CompareValue(Round(fSongs[A].Seconds), Round(fSongs[B].Seconds));
+    if (Sort = 'longest') and (fSongs[A].Seconds > 0) and (fSongs[B].Seconds > 0) then
+      Result := -Result;
+  end;
 
   // artist and title as tie breakers (and default order)
   if Result = 0 then

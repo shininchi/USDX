@@ -158,9 +158,16 @@ function starsNode(song, cls) {
   return el('span', { class: cls, title: t('f_stars'), 'aria-label': t('stars_label', song.stars), text: starsText(song.stars) });
 }
 
+// how long a song is: 225 seconds = 3:45
+function lengthNode(song, cls) {
+  const text = `${Math.floor(song.seconds / 60)}:${String(song.seconds % 60).padStart(2, '0')}`;
+  return el('span', { class: cls, title: t('length'), 'aria-label': `${t('length')} ${text}`, text });
+}
+
 function songTags(song) {
   const tags = [];
   if (song.stars) tags.push(starsNode(song, 'tag stars'));
+  if (song.seconds) tags.push(lengthNode(song, 'tag'));
   if (song.language) tags.push(el('span', { class: 'tag', text: song.language }));
   if (song.year) tags.push(el('span', { class: 'tag', text: song.year }));
   if (song.duet) tags.push(el('span', { class: 'tag', text: t('duet') }));
@@ -174,14 +181,18 @@ function sungMark() {
 }
 
 function songNode(song) {
+  // the list view always has it; the others only when sorting by it
+  const showLength = song.seconds > 0 && (state.sort === 'shortest' || state.sort === 'longest');
   const cover = coverNode(song);
   if (song.queuePos) cover.append(el('span', { class: 'queued-mark', text: `#${song.queuePos}` }));
   if (song.sung && state.view !== 'text') cover.append(sungMark());
   if (song.stars && state.view === 'grid') cover.append(starsNode(song, 'stars-mark'));
+  if (showLength && state.view === 'grid') cover.append(lengthNode(song, 'length-mark'));
   const meta = el('div', { class: 'meta' },
     el('div', { class: 'title' }, state.view === 'text' && song.sung ? sungMark() : null, song.title),
     el('div', { class: 'artist', text: song.artist }),
     state.view === 'text' && song.queuePos ? el('span', { class: 'queued-text', text: `#${song.queuePos}` }) : null,
+    showLength && state.view === 'text' ? lengthNode(song, 'length-text') : null,
     state.view === 'list' ? songTags(song) : null);
   // in the text view the artist goes first
   if (state.view === 'text') meta.prepend(meta.querySelector('.artist'));
@@ -514,6 +525,7 @@ function songDetail(song, primed, close) {
     : el('p', { class: 'summary', text: t('no_scores') });
 
   const tags = el('div', { class: 'tags' },
+    song.seconds ? lengthNode(song, 'tag') : null,
     [song.language, song.genre, song.year || '', song.edition]
       .filter(Boolean).map(text => el('span', { class: 'tag', text })));
 
